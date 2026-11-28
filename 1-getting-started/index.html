@@ -1063,7 +1063,7 @@ paths are resolved from the current directory; absolute paths are accepted.</p>
 <div class="highlight"><pre><span></span><code><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Check architecture rules</span>
 <span class="w">  </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dart run eagle_eye:main</span>
 </code></pre></div>
-<p>Eagle Eye exits with code 1 on violations, so the CI step will fail automatically if architecture rules are broken.</p>
+<p>Eagle Eye exits with code 1 on violations, so the CI step will fail automatically if architecture rules are broken. It also exits with code 1 when it cannot set up the analysis — for example when <code>pubspec.yaml</code> declares no usable app <code>name</code> — printing <code>❌ Unable to detect the name of your app</code> instead of a stack trace.</p>
 <hr />
 <h2 id="summary">Summary<a class="headerlink" href="#summary" title="Permanent link">&para;</a></h2>
 <table>
