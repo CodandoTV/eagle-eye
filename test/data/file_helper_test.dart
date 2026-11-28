@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:eagle_eye/data/file_helper.dart';
+import 'package:eagle_eye/model/exceptions/application_name_not_found_exception.dart';
+import 'package:eagle_eye/model/exceptions/eagle_eye_exception.dart';
 import 'package:eagle_eye/model/exceptions/empty_dart_file_list_exception.dart';
 import 'package:eagle_eye/model/exceptions/invalid_file_selection_exception.dart';
 import 'package:test/test.dart';
@@ -279,6 +281,115 @@ void main() {
           ),
         ),
       );
+    });
+  });
+
+  group('FileHelper.getApplicationName', () {
+    late FileHelper fileHelper;
+    late Directory directory;
+
+    setUp(() {
+      fileHelper = FileHelper();
+      directory = Directory.systemTemp.createTempSync('eagle_eye_pubspec');
+    });
+
+    tearDown(() {
+      directory.deleteSync(recursive: true);
+    });
+
+    String writePubspec(String content) {
+      final file = File('${directory.path}/pubspec.yaml')
+        ..writeAsStringSync(content);
+      return file.path;
+    }
+
+    test('returns the name declared in pubspec.yaml', () {
+      final path = writePubspec('name: my_app\n');
+
+      expect(fileHelper.getApplicationName(pubspecPath: path), 'my_app');
+    });
+
+    test('returns a quoted name', () {
+      final path = writePubspec("name: 'my_app'\n");
+
+      expect(fileHelper.getApplicationName(pubspecPath: path), 'my_app');
+    });
+
+    test('trims surrounding whitespace from the name', () {
+      final path = writePubspec('name: " my_app "\n');
+
+      expect(fileHelper.getApplicationName(pubspecPath: path), 'my_app');
+    });
+
+    test('reports a missing pubspec.yaml', () {
+      expect(
+        () => fileHelper.getApplicationName(
+          pubspecPath: '${directory.path}/missing/pubspec.yaml',
+        ),
+        throwsA(isA<ApplicationNameNotFoundException>()),
+      );
+    });
+
+    test('reports an empty pubspec.yaml', () {
+      final path = writePubspec('');
+
+      expect(
+        () => fileHelper.getApplicationName(pubspecPath: path),
+        throwsA(isA<ApplicationNameNotFoundException>()),
+      );
+    });
+
+    test('reports a pubspec without a name', () {
+      final path = writePubspec('description: no name here\n');
+
+      expect(
+        () => fileHelper.getApplicationName(pubspecPath: path),
+        throwsA(isA<ApplicationNameNotFoundException>()),
+      );
+    });
+
+    test('reports a null name', () {
+      final path = writePubspec('name:\n');
+
+      expect(
+        () => fileHelper.getApplicationName(pubspecPath: path),
+        throwsA(isA<ApplicationNameNotFoundException>()),
+      );
+    });
+
+    test('reports a name that is not a string', () {
+      final path = writePubspec('name: 123\n');
+
+      expect(
+        () => fileHelper.getApplicationName(pubspecPath: path),
+        throwsA(isA<ApplicationNameNotFoundException>()),
+      );
+    });
+
+    test('reports a blank name', () {
+      final path = writePubspec('name: "   "\n');
+
+      expect(
+        () => fileHelper.getApplicationName(pubspecPath: path),
+        throwsA(isA<ApplicationNameNotFoundException>()),
+      );
+    });
+
+    test('reports a pubspec that is not a YAML map', () {
+      final path = writePubspec('- first\n- second\n');
+
+      expect(
+        () => fileHelper.getApplicationName(pubspecPath: path),
+        throwsA(isA<ApplicationNameNotFoundException>()),
+      );
+    });
+
+    test('is an EagleEyeException so the launcher reports it', () {
+      final exception = ApplicationNameNotFoundException();
+
+      expect(exception, isA<EagleEyeException>());
+      expect(exception.message, contains('name of your app'));
+      expect(exception.message, contains('pubspec.yaml'));
     });
   });
 }
