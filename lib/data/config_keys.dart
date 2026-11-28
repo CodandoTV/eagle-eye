@@ -15,4 +15,20 @@ class ConfigKeys {
 
   /// JSON key for the optional human-readable rule name.
   static const nameEagleItemKey = 'name';
+
+  /// Every key accepted inside a rule item, in validation order.
+  static const validItemKeys = <String>[
+    filePatternEagleItemKey,
+    dependenciesAllowedEagleItemKey,
+    exclusiveDependenciesEagleItemKey,
+    forbiddenDependenciesEagleItemKey,
+    nameEagleItemKey,
+  ];
+
+  /// Deprecated version 1 keys mapped to the value that replaces them.
+  static const deprecatedItemKeys = <String, String>{
+    'doNotWithPatterns': forbiddenDependenciesEagleItemKey,
+    'justWithPatterns': exclusiveDependenciesEagleItemKey,
+    'noDependsEnabled': 'dependenciesAllowed: false',
+  };
 }
