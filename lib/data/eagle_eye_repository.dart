@@ -39,6 +39,9 @@ abstract class EagleEyeRepository {
   List<String> dartPathsFor(List<String> requestedPaths);
 
   /// Returns the application’s name as defined in the project structure.
+  ///
+  /// Throws an `ApplicationNameNotFoundException` when `pubspec.yaml` is
+  /// missing, is not a YAML map, or declares no non-blank `name`.
   String getApplicationName();
 }
 

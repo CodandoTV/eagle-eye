@@ -168,11 +168,15 @@ class FileHelper {
 
   /// Reads the `pubspec.yaml` file and returns the application’s name.
   ///
-  /// Returns `null` if the `pubspec.yaml` file is missing or cannot be parsed.
-  /// Throw an [ApplicationNameNotFoundException] if no application name was
-  /// provided in the pubspec.yaml
-  String getApplicationName() {
-    final pubspecFile = File('pubspec.yaml');
+  /// The returned name is trimmed. Throws an
+  /// [ApplicationNameNotFoundException] when the file is missing, does not
+  /// contain a YAML map, has no `name` key, or the value is not a non-blank
+  /// string.
+  ///
+  /// Throws a [YamlException] when the file is not valid YAML. [pubspecPath]
+  /// defaults to the `pubspec.yaml` in the current directory.
+  String getApplicationName({String pubspecPath = 'pubspec.yaml'}) {
+    final pubspecFile = File(pubspecPath);
     if (!pubspecFile.existsSync()) {
       throw ApplicationNameNotFoundException();
     }
@@ -180,6 +184,15 @@ class FileHelper {
     final content = pubspecFile.readAsStringSync();
     final yaml = loadYaml(content);
 
-    return yaml['name'];
+    if (yaml is! YamlMap) {
+      throw ApplicationNameNotFoundException();
+    }
+
+    final name = yaml['name'];
+    if (name is! String || name.trim().isEmpty) {
+      throw ApplicationNameNotFoundException();
+    }
+
+    return name.trim();
   }
 }
