@@ -1,11 +1,13 @@
 import 'dart:convert';
 
 import 'package:eagle_eye/data/config_item_mapper.dart';
+import 'package:eagle_eye/data/config_key_suggester.dart';
 import 'package:eagle_eye/data/config_keys.dart';
 import 'package:eagle_eye/model/eagle_eye_config.dart';
 import 'package:eagle_eye/model/eagle_eye_config_item.dart';
 import 'package:eagle_eye/model/exceptions/invalid_config_exception.dart';
 import 'package:eagle_eye/model/exceptions/invalid_json_key_exception.dart';
+import 'package:eagle_eye/model/exceptions/unknown_json_key_exception.dart';
 
 /// A utility class that converts JSON configuration data
 /// into [EagleEyeConfig] and [EagleEyeConfigItem] objects.
@@ -28,19 +30,39 @@ class JsonConverter {
 
   late ConfigItemMapper _mapper;
 
-  void _checkKeys(List<String> keys) {
-    final validKeys = [
-      ConfigKeys.filePatternEagleItemKey,
-      ConfigKeys.dependenciesAllowedEagleItemKey,
-      ConfigKeys.exclusiveDependenciesEagleItemKey,
-      ConfigKeys.forbiddenDependenciesEagleItemKey,
-      ConfigKeys.nameEagleItemKey,
-    ];
-    for (var key in keys.toList()) {
-      if (validKeys.contains(key) == false) {
-        throw InvalidJsonKeyException();
+  void _checkKeys(
+    Map<String, dynamic> json, {
+    required String ruleLabel,
+  }) {
+    for (final key in json.keys) {
+      final replacement = ConfigKeys.deprecatedItemKeys[key];
+      if (replacement != null) {
+        throw InvalidJsonKeyException(
+          ruleLabel: ruleLabel,
+          deprecatedKey: key,
+          replacement: replacement,
+        );
+      }
+      if (!ConfigKeys.validItemKeys.contains(key)) {
+        throw UnknownJsonKeyException(
+          ruleLabel: ruleLabel,
+          unknownKey: key,
+          validKeys: ConfigKeys.validItemKeys,
+          suggestion: ConfigKeySuggester.suggest(
+            unknownKey: key,
+            candidates: ConfigKeys.validItemKeys,
+          ),
+        );
       }
     }
+  }
+
+  String _ruleLabel(int index, Map<String, dynamic> json) {
+    final name = json[ConfigKeys.nameEagleItemKey];
+    if (name is String && name.trim().isNotEmpty) {
+      return 'Rule #${index + 1} ("$name")';
+    }
+    return 'Rule #${index + 1}';
   }
 
   /// Converts a JSON string ([jsonText]) into an [EagleEyeConfig] object.
@@ -73,7 +95,7 @@ class JsonConverter {
         );
       }
 
-      _checkKeys(jsonDataItem.keys.toList());
+      _checkKeys(jsonDataItem, ruleLabel: _ruleLabel(index, jsonDataItem));
 
       try {
         EagleEyeConfigItem configItem = _mapper.map(jsonDataItem);

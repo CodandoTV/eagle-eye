@@ -1,7 +1,9 @@
 import 'package:eagle_eye/data/config_item_mapper.dart';
 import 'package:eagle_eye/data/json_converter.dart';
+import 'package:eagle_eye/model/exceptions/eagle_eye_exception.dart';
 import 'package:eagle_eye/model/exceptions/invalid_config_exception.dart';
 import 'package:eagle_eye/model/exceptions/invalid_json_key_exception.dart';
+import 'package:eagle_eye/model/exceptions/unknown_json_key_exception.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -102,12 +104,118 @@ void main() {
       );
     });
 
-    test('rejects deprecated keys', () {
+    test('reports every deprecated key with the migration guidance', () {
+      for (final key in [
+        'doNotWithPatterns',
+        'justWithPatterns',
+        'noDependsEnabled',
+      ]) {
+        expect(
+          () => converter.convert('[{"filePattern": "*", "$key": ["*"]}]'),
+          throwsA(
+            isA<InvalidJsonKeyException>().having(
+              (e) => e.message,
+              'message',
+              allOf(
+                contains(key),
+                contains('discontinued'),
+                contains('forbiddenDependencies'),
+              ),
+            ),
+          ),
+          reason: '$key must keep the v1 migration message',
+        );
+      }
+    });
+
+    test('reports a deprecated key with its rule label and replacement', () {
       expect(
         () => converter.convert(
-          '[{"filePattern": "*", "doNotWithPatterns": ["*"]}]',
+          '[{"filePattern": "*", "name": "first"},'
+          '{"filePattern": "*_screen.dart", "name": "screen",'
+          ' "doNotWithPatterns": ["*"]}]',
         ),
-        throwsA(isA<InvalidJsonKeyException>()),
+        throwsA(
+          isA<InvalidJsonKeyException>()
+              .having((e) => e.ruleLabel, 'ruleLabel', 'Rule #2 ("screen")')
+              .having(
+                (e) => e.deprecatedKey,
+                'deprecatedKey',
+                'doNotWithPatterns',
+              )
+              .having(
+                (e) => e.message,
+                'message',
+                allOf(
+                  contains('"doNotWithPatterns" is no longer supported'),
+                  contains(
+                    'Use "forbiddenDependencies" instead of '
+                    '"doNotWithPatterns".',
+                  ),
+                ),
+              ),
+        ),
+      );
+    });
+
+    test('suggests a valid key for a typo with rule context', () {
+      expect(
+        () => converter.convert(
+          '[{"filePattern": "*", "name": "data-layer",'
+          ' "filepattern": ["x"]}]',
+        ),
+        throwsA(
+          isA<UnknownJsonKeyException>()
+              .having(
+                (e) => e.ruleLabel,
+                'ruleLabel',
+                'Rule #1 ("data-layer")',
+              )
+              .having((e) => e.unknownKey, 'unknownKey', 'filepattern')
+              .having((e) => e.suggestion, 'suggestion', 'filePattern')
+              .having(
+                (e) => e.message,
+                'message',
+                contains('Did you mean "filePattern"?'),
+              ),
+        ),
+      );
+    });
+
+    test('lists valid keys when no suggestion is close enough', () {
+      expect(
+        () => converter.convert(
+          '[{"filePattern": "*"},{"filePattern": "*", "wibble": true}]',
+        ),
+        throwsA(
+          isA<UnknownJsonKeyException>()
+              .having((e) => e.ruleLabel, 'ruleLabel', 'Rule #2')
+              .having((e) => e.suggestion, 'suggestion', isNull)
+              .having(
+                (e) => e.message,
+                'message',
+                allOf(
+                  contains('unknown key "wibble"'),
+                  contains('Valid keys:'),
+                  contains('forbiddenDependencies'),
+                  isNot(contains('Did you mean')),
+                ),
+              ),
+        ),
+      );
+    });
+
+    test('key errors extend EagleEyeException', () {
+      final legacy = InvalidJsonKeyException();
+      expect(legacy, isA<EagleEyeException>());
+      expect(legacy.message, contains('doNotWithPatterns'));
+      expect(
+        UnknownJsonKeyException(
+          ruleLabel: 'Rule #1',
+          unknownKey: 'wibble',
+          validKeys: const ['filePattern'],
+        ),
+        isA<EagleEyeException>(),
       );
     });
   });
