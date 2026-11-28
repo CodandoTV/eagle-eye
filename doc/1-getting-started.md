@@ -233,7 +233,7 @@ Add to your CI pipeline (e.g. GitHub Actions, GitLab CI):
   run: dart run eagle_eye:main
 ```
 
-Eagle Eye exits with code 1 on violations, so the CI step will fail automatically if architecture rules are broken.
+Eagle Eye exits with code 1 on violations, so the CI step will fail automatically if architecture rules are broken. It also exits with code 1 when it cannot set up the analysis — for example when `pubspec.yaml` declares no usable app `name` — printing `❌ Unable to detect the name of your app` instead of a stack trace.
 
 ---
 

@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Report a friendly error instead of crashing when `pubspec.yaml` has no usable name. The file must be a YAML map whose `name` is a non-blank string, and a missing, empty, non-map, non-string or blank name now stops the run with `❌ Unable to detect the name of your app` and exit code 1.
+- `ApplicationNameNotFoundException` now extends `EagleEyeException`, so the launcher prints it instead of letting it escape as an uncaught exception. The application name is trimmed before internal-import detection, so a blank or whitespace-padded name no longer silently matches nothing (an invalid YAML document still throws `YamlException`; handling it at the CLI boundary is tracked separately).
 - Fix path matching on Windows: discovered and user-supplied paths are normalized to `/` before rule matching, so patterns written with forward slashes match on every platform. Output always uses a single separator.
 - Reject a `filePattern` that contains a backslash with an explicit validation error. Paths are matched with forward slashes, so a Windows-style pattern would match nothing after the normalization fix; rewrite such patterns to use `/` (for example `lib/domain/*`).
 
