@@ -6,6 +6,9 @@ import 'package:eagle_eye/util/check_reporter.dart';
 /// An import is valid when it matches **any** of the exclusive (allow-only)
 /// patterns. A file that imports nothing is also valid, since there is no
 /// import to check. Returns a description string if a violation is found.
+///
+/// The caller passes a non-empty [justWithPatterns]: an empty exclusive list
+/// constrains nothing and is skipped by the visitor.
 class ExclusiveDependenciesRuleChecker {
   /// Helper used for regex-based pattern matching.
   RegexHelper regexHelper;

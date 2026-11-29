@@ -177,6 +177,65 @@ void main() {
       );
     });
 
+    test('ignores an empty exclusive list', () {
+      final messages = <String>[];
+      final violations = analyze(
+        source: "import 'package:my_app/data/repo.dart';\n",
+        configItem: EagleEyeConfigItem(
+          filePattern: '*/model/*',
+          exclusiveDependencies: [],
+          name: 'models-only-ui',
+        ),
+        messages: messages,
+      );
+
+      expect(violations, isEmpty);
+      expect(
+        messages,
+        contains('    no dependency constraint configured -> allowed'),
+      );
+    });
+
+    test('constrains nothing when both dependency lists are empty', () {
+      final messages = <String>[];
+      final violations = analyze(
+        source: "import 'package:my_app/data/repo.dart';\n",
+        configItem: EagleEyeConfigItem(
+          filePattern: '*/model/*',
+          forbiddenDependencies: [],
+          exclusiveDependencies: [],
+        ),
+        messages: messages,
+      );
+
+      expect(violations, isEmpty);
+      expect(
+        messages,
+        contains('    no dependency constraint configured -> allowed'),
+      );
+    });
+
+    test('enforces a non-empty exclusive list beside an empty forbidden '
+        'list', () {
+      final messages = <String>[];
+      final violations = analyze(
+        source: "import 'package:my_app/ui/home_widget.dart';\n"
+            "import 'package:my_app/data/repo.dart';\n",
+        configItem: EagleEyeConfigItem(
+          filePattern: '*/model/*',
+          forbiddenDependencies: [],
+          exclusiveDependencies: ['*_widget.dart'],
+          name: 'models-only-widgets',
+        ),
+        messages: messages,
+      );
+
+      expect(violations, hasLength(1));
+      expect(violations.single.ruleType, RuleType.exclusiveDependency);
+      expect(violations.single.importUri, 'package:my_app/data/repo.dart');
+      expect(messages, contains('    rule type: exclusiveDependencies'));
+    });
+
     test('reports a relative import like its package spelling', () {
       final messages = <String>[];
       final violations = analyze(

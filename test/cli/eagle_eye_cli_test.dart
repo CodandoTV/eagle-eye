@@ -214,4 +214,32 @@ void main() {
     },
     skip: Platform.isWindows ? 'chmod is not available on Windows' : false,
   );
+
+  test('treats an empty exclusive list as no constraint', () async {
+    writePubspec();
+    writeFixtureFile(
+      'eagle_eye_config.json',
+      '[\n'
+      '  {\n'
+      '    "filePattern": "*/model/*",\n'
+      '    "exclusiveDependencies": [],\n'
+      '    "name": "models-no-constraint"\n'
+      '  }\n'
+      ']\n',
+    );
+    writeFixtureFile('lib/data/x.dart', 'class X {}\n');
+    writeFixtureFile(
+      'lib/model/a.dart',
+      "import 'package:fixture_app/data/x.dart';\n"
+      'class A {}\n',
+    );
+
+    final result = await runCli();
+
+    expect(result.exitCode, 0);
+    final stdout = result.stdout as String;
+    expect(stdout, contains('Verification finished'));
+    expect(stdout, isNot(contains('should depend only on')));
+    expect(result.stderr as String, isNot(contains('Unhandled exception')));
+  });
 }

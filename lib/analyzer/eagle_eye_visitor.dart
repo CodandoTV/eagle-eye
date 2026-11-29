@@ -18,9 +18,12 @@ import 'package:eagle_eye/util/check_reporter.dart';
 /// resolved through [ImportUriResolver]. External imports are skipped.
 ///
 /// Depending on the configuration, it can:
-/// - Forbid any imports (`noDependsEnabled`)
-/// - Disallow specific imports (`doNotWithPatterns`)
-/// - Restrict imports to specific modules only (`justWithPatterns`)
+/// - Forbid any imports (`dependenciesAllowed: false`)
+/// - Disallow specific imports (`forbiddenDependencies`)
+/// - Restrict imports to specific modules only (`exclusiveDependencies`)
+///
+/// An empty dependency list constrains nothing and is treated exactly like an
+/// omitted key, so the import is allowed.
 ///
 /// Violations are reported via the [errorCallback].
 class EagleEyeVisitor extends RecursiveAstVisitor<void> {
@@ -94,7 +97,7 @@ class EagleEyeVisitor extends RecursiveAstVisitor<void> {
       '(line $lineNumber)',
     );
 
-    if (configItem.dependenciesAllowed == false) {
+    if (configItem.forbidsAllImports) {
       onCheck?.call('    dependenciesAllowed is false -> violation');
       errorCallback(
         Violation(
@@ -107,7 +110,7 @@ class EagleEyeVisitor extends RecursiveAstVisitor<void> {
           description: '$filePath should not contains any import.',
         ),
       );
-    } else if (configItem.forbiddenDependencies != null) {
+    } else if (configItem.hasForbiddenDependencies) {
       onCheck?.call('    rule type: forbiddenDependencies');
       final checker = ForbiddenDependenciesRuleChecker(
         regexHelper,
@@ -133,7 +136,7 @@ class EagleEyeVisitor extends RecursiveAstVisitor<void> {
           ),
         );
       }
-    } else if (configItem.exclusiveDependencies != null) {
+    } else if (configItem.hasExclusiveDependencies) {
       onCheck?.call('    rule type: exclusiveDependencies');
       final checker = ExclusiveDependenciesRuleChecker(
         regexHelper,
