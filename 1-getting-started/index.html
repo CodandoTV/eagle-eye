@@ -941,17 +941,17 @@
 <tr>
 <td><code>dependenciesAllowed</code></td>
 <td>boolean</td>
-<td>If <code>false</code>, matched files must have <strong>zero</strong> internal imports.</td>
+<td>If <code>false</code>, matched files must have <strong>zero</strong> internal imports or exports.</td>
 </tr>
 <tr>
 <td><code>forbiddenDependencies</code></td>
 <td>string[]</td>
-<td>Matched files <strong>must not</strong> import anything matching these patterns.</td>
+<td>Matched files <strong>must not</strong> import or export anything matching these patterns.</td>
 </tr>
 <tr>
 <td><code>exclusiveDependencies</code></td>
 <td>string[]</td>
-<td>Matched files can <strong>only</strong> import things matching <strong>any</strong> of these patterns (or nothing at all).</td>
+<td>Matched files can <strong>only</strong> import or export things matching <strong>any</strong> of these patterns (or declare no dependency at all).</td>
 </tr>
 <tr>
 <td><code>name</code></td>
@@ -1029,10 +1029,13 @@
 <li>Start with a small set of rules (2-4). You can add more as your architecture stabilizes.</li>
 <li><code>filePattern</code> matches against the full file path relative to <code>lib/</code>. Use <code>*</code> as a wildcard.</li>
 <li>Paths are normalized to forward slashes before matching, so a pattern written with <code>/</code> also matches files on Windows. <strong>Patterns must use <code>/</code> too</strong>: EagleEye rejects a <code>filePattern</code> containing a backslash, because such a pattern would silently match no files.</li>
-<li>Each file must match <strong>at most one</strong> rule. EagleEye validates the configuration before analyzing imports and exits with code 1 when a file matches more than one rule.</li>
-<li>Only <strong>internal imports</strong> are checked: <code>package:&lt;app&gt;/...</code> imports and relative imports that resolve into <code>lib/</code>. Imports from other packages and <code>dart:</code> URIs are ignored.</li>
-<li>Dependency patterns are matched against the canonical <code>lib/...</code> path and its <code>package:&lt;app&gt;/...</code> form, so <code>data/*</code>, <code>lib/data/*</code> and <code>package:shop/data/*</code> all match the same import, whether it is written as a relative or a package import.</li>
-<li>An empty dependency list (<code>forbiddenDependencies: []</code> or <code>exclusiveDependencies: []</code>) constrains nothing: it behaves exactly like omitting the key. Remove the key, or use <code>dependenciesAllowed: false</code> to forbid every import. Run with <code>--verbose</code> to see each ignored empty list.</li>
+<li>Each file must match <strong>at most one</strong> rule. EagleEye validates the configuration before analyzing directives and exits with code 1 when a file matches more than one rule.</li>
+<li>Only <strong>internal dependencies</strong> are checked: <code>package:&lt;app&gt;/...</code> URIs and relative URIs that resolve into <code>lib/</code>. Imports and exports from other packages and <code>dart:</code> URIs are ignored.</li>
+<li><strong>Exports count as dependencies.</strong> <code>export 'package:&lt;app&gt;/data/repo.dart';</code> is checked exactly like the equivalent import, because anyone importing the barrel receives that dependency. Violations are rendered with the <code>export</code> keyword.</li>
+<li><strong>Every URI of a conditional directive is checked.</strong> In <code>import 'stub.dart' if (dart.library.io) 'package:&lt;app&gt;/data/repo.dart';</code>, both <code>stub.dart</code> and the configured URI are evaluated, even though only one of them is loaded at run time. The same applies to <code>export</code> directives.</li>
+<li><strong><code>part</code> and <code>part of</code> are out of scope.</strong> They are not dependency directives and are not checked by any rule.</li>
+<li>Dependency patterns are matched against the canonical <code>lib/...</code> path and its <code>package:&lt;app&gt;/...</code> form, so <code>data/*</code>, <code>lib/data/*</code> and <code>package:shop/data/*</code> all match the same dependency, whether it is written as a relative or a package URI.</li>
+<li>An empty dependency list (<code>forbiddenDependencies: []</code> or <code>exclusiveDependencies: []</code>) constrains nothing: it behaves exactly like omitting the key. Remove the key, or use <code>dependenciesAllowed: false</code> to forbid every import and export. Run with <code>--verbose</code> to see each ignored empty list.</li>
 <li>Each rule object must have <strong>at most one</strong> non-empty constraint of: <code>dependenciesAllowed: false</code>, <code>forbiddenDependencies</code>, or <code>exclusiveDependencies</code>. EagleEye also rejects empty or invalid <code>filePattern</code> values and invalid dependency patterns.</li>
 </ul>
 <hr />
@@ -1078,7 +1081,7 @@
 <li><strong>Exit code 0</strong> with a success message: setup is correct.</li>
 <li><strong>Exit code 1</strong> with violations listed: the rules are working — review the violations to confirm they are real issues or adjust your config.</li>
 </ul>
-<p>To see every configuration, file, import, and pattern check performed, run:</p>
+<p>To see every configuration, file, directive, and pattern check performed, run:</p>
 <div class="highlight"><pre><span></span><code>dart<span class="w"> </span>run<span class="w"> </span>eagle_eye:main<span class="w"> </span>--verbose
 </code></pre></div>
 <p>Verbose lines are prefixed with <code>[verbose]</code>. Use <code>--help</code> (or <code>-h</code>) to list the

@@ -343,6 +343,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#what-counts-as-a-dependency" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What counts as a dependency
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#forbidden-dependencies-rule" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -487,6 +498,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#what-counts-as-a-dependency" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What counts as a dependency
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#forbidden-dependencies-rule" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -550,6 +572,9 @@
 
 <h1 id="existing-rules">Existing rules 📐<a class="headerlink" href="#existing-rules" title="Permanent link">&para;</a></h1>
 <p>We have several rules already defined in the plugin. You can create some rule too, take a look in our section about <a href=".././3-contributions/">contributions</a>.</p>
+<h2 id="what-counts-as-a-dependency">What counts as a dependency<a class="headerlink" href="#what-counts-as-a-dependency" title="Permanent link">&para;</a></h2>
+<p>EagleEye treats <code>import</code> and <code>export</code> directives alike: exporting a library re-exports its contents, so a forbidden or non-exclusive export is reported exactly like the equivalent import. Every URI of a conditional directive is checked — in <code>import 'web.dart' if (dart.library.io) 'io.dart';</code> both URIs are evaluated even though only one is loaded at run time. Violations show the directive keyword (<code>import</code> or <code>export</code>), and <code>dependenciesAllowed: false</code> reports an export as <code>no-dependencies-allowed</code>.</p>
+<p><code>part</code> and <code>part of</code> directives are out of scope and are not checked by dependency rules.</p>
 <h2 id="forbidden-dependencies-rule">Forbidden Dependencies Rule<a class="headerlink" href="#forbidden-dependencies-rule" title="Permanent link">&para;</a></h2>
 <div class="admonition warning">
 <p class="admonition-title">Deprecated - Only available before v2.0.0</p>
@@ -580,7 +605,7 @@
 <span class="p">},</span>
 </code></pre></div>
 </div>
-<p>The <code>Exclusive Dependencies Rule</code> specifies that some files should depend only on certain files. An import is allowed when it matches <strong>any</strong> of the listed patterns, and a file that imports nothing is also allowed. For example:</p>
+<p>The <code>Exclusive Dependencies Rule</code> specifies that some files should depend only on certain files. A dependency is allowed when it matches <strong>any</strong> of the listed patterns, and a file that declares no dependency is also allowed. For example:</p>
 <div class="highlight"><pre><span></span><code><span class="c1">// your-project-root/eagle_eye_config.json</span>
 <span class="p">{</span>
 <span class="w">  </span><span class="nt">"filePattern"</span><span class="p">:</span><span class="w"> </span><span class="s2">"*repository.dart"</span><span class="p">,</span>
@@ -614,7 +639,7 @@
 </code></pre></div>
 <p>In this case, the all utils should be free of any internal dependencies.</p>
 <h2 id="empty-dependency-lists">Empty dependency lists<a class="headerlink" href="#empty-dependency-lists" title="Permanent link">&para;</a></h2>
-<p>An empty <code>forbiddenDependencies</code> or <code>exclusiveDependencies</code> list constrains nothing: EagleEye treats <code>[]</code> exactly like an omitted key, and an empty list never hides another constraint in the same rule. Run EagleEye with <code>--verbose</code> to see each ignored empty list. To forbid <strong>every</strong> import in a file, use <code>dependenciesAllowed: false</code> instead of an empty exclusive list.</p>
+<p>An empty <code>forbiddenDependencies</code> or <code>exclusiveDependencies</code> list constrains nothing: EagleEye treats <code>[]</code> exactly like an omitted key, and an empty list never hides another constraint in the same rule. Run EagleEye with <code>--verbose</code> to see each ignored empty list. To forbid <strong>every</strong> import or export in a file, use <code>dependenciesAllowed: false</code> instead of an empty exclusive list.</p>
 
 
 
