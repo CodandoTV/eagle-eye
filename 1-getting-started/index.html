@@ -1032,7 +1032,8 @@
 <li>Each file must match <strong>at most one</strong> rule. EagleEye validates the configuration before analyzing imports and exits with code 1 when a file matches more than one rule.</li>
 <li>Only <strong>internal imports</strong> are checked: <code>package:&lt;app&gt;/...</code> imports and relative imports that resolve into <code>lib/</code>. Imports from other packages and <code>dart:</code> URIs are ignored.</li>
 <li>Dependency patterns are matched against the canonical <code>lib/...</code> path and its <code>package:&lt;app&gt;/...</code> form, so <code>data/*</code>, <code>lib/data/*</code> and <code>package:shop/data/*</code> all match the same import, whether it is written as a relative or a package import.</li>
-<li>Each rule object must have <strong>at most one</strong> of: <code>dependenciesAllowed</code>, <code>forbiddenDependencies</code>, or <code>exclusiveDependencies</code>. EagleEye also rejects empty or invalid <code>filePattern</code> values and invalid dependency patterns.</li>
+<li>An empty dependency list (<code>forbiddenDependencies: []</code> or <code>exclusiveDependencies: []</code>) constrains nothing: it behaves exactly like omitting the key. Remove the key, or use <code>dependenciesAllowed: false</code> to forbid every import. Run with <code>--verbose</code> to see each ignored empty list.</li>
+<li>Each rule object must have <strong>at most one</strong> non-empty constraint of: <code>dependenciesAllowed: false</code>, <code>forbiddenDependencies</code>, or <code>exclusiveDependencies</code>. EagleEye also rejects empty or invalid <code>filePattern</code> values and invalid dependency patterns.</li>
 </ul>
 <hr />
 <h2 id="3-optional-configure-analysis_optionsyaml">3. (Optional) Configure <code>analysis_options.yaml</code><a class="headerlink" href="#3-optional-configure-analysis_optionsyaml" title="Permanent link">&para;</a></h2>

@@ -375,6 +375,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#empty-dependency-lists" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Empty dependency lists
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -508,6 +519,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#empty-dependency-lists" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Empty dependency lists
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -591,6 +613,8 @@
 <span class="w">  </span><span class="p">},</span>
 </code></pre></div>
 <p>In this case, the all utils should be free of any internal dependencies.</p>
+<h2 id="empty-dependency-lists">Empty dependency lists<a class="headerlink" href="#empty-dependency-lists" title="Permanent link">&para;</a></h2>
+<p>An empty <code>forbiddenDependencies</code> or <code>exclusiveDependencies</code> list constrains nothing: EagleEye treats <code>[]</code> exactly like an omitted key, and an empty list never hides another constraint in the same rule. Run EagleEye with <code>--verbose</code> to see each ignored empty list. To forbid <strong>every</strong> import in a file, use <code>dependenciesAllowed: false</code> instead of an empty exclusive list.</p>
 
 
 
