@@ -469,6 +469,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="5. Validate the setup">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#when-a-file-cannot-be-analyzed" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When a file cannot be analyzed
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -783,6 +800,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="5. Validate the setup">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#when-a-file-cannot-be-analyzed" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        When a file cannot be analyzed
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1058,13 +1092,29 @@ provided, EagleEye scans every Dart file in <code>lib/</code>.</p>
 </code></pre></div>
 <p>The default remains <code>eagle_eye_config.json</code> in the current directory. Relative
 paths are resolved from the current directory; absolute paths are accepted.</p>
+<h3 id="when-a-file-cannot-be-analyzed">When a file cannot be analyzed<a class="headerlink" href="#when-a-file-cannot-be-analyzed" title="Permanent link">&para;</a></h3>
+<p>EagleEye keeps going when a single source file cannot be analyzed, so an
+in-progress edit or a permission problem does not hide the rest of the result:</p>
+<ul>
+<li><strong>Syntax errors</strong> — the file is parsed best-effort. Imports that appear before
+  the first error are still checked, and a warning names the file and the line
+  of the first error. Imports after the first error cannot be recovered. Run
+  with <code>--verbose</code> to list every parser diagnostic. A syntax error does not
+  change the exit code by itself.</li>
+<li><strong>Unreadable source files</strong> — the file is named in a warning and skipped; the
+  rest of <code>lib/</code> is still analyzed.</li>
+<li><strong>Invalid <code>pubspec.yaml</code> or unreadable configuration file</strong> — the run stops
+  with a friendly error and exit code 1, because the analysis cannot be set up.</li>
+</ul>
+<p>Unexpected failures print a single error message instead of a stack trace; pass
+<code>--verbose</code> to include the stack trace when reporting a bug.</p>
 <hr />
 <h2 id="6-optional-integrate-into-cicd">6. Optional — integrate into CI/CD<a class="headerlink" href="#6-optional-integrate-into-cicd" title="Permanent link">&para;</a></h2>
 <p>Add to your CI pipeline (e.g. GitHub Actions, GitLab CI):</p>
 <div class="highlight"><pre><span></span><code><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Check architecture rules</span>
 <span class="w">  </span><span class="nt">run</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dart run eagle_eye:main</span>
 </code></pre></div>
-<p>Eagle Eye exits with code 1 on violations, so the CI step will fail automatically if architecture rules are broken. It also exits with code 1 when it cannot set up the analysis — for example when <code>pubspec.yaml</code> declares no usable app <code>name</code> — printing <code>❌ Unable to detect the name of your app</code> instead of a stack trace.</p>
+<p>Eagle Eye exits with code 1 on violations, so the CI step will fail automatically if architecture rules are broken. It also exits with code 1 when it cannot set up the analysis — for example when <code>pubspec.yaml</code> declares no usable app <code>name</code> or is not valid YAML — printing an actionable message instead of a stack trace.</p>
 <hr />
 <h2 id="summary">Summary<a class="headerlink" href="#summary" title="Permanent link">&para;</a></h2>
 <table>
