@@ -10,7 +10,7 @@ void main() {
 
       final result = checker.check(
         justWithPatterns: ['*repository.dart'],
-        importDirective: 'my_helper.dart',
+        dependency: 'my_helper.dart',
         filePath: 'lib/my_screen.dart',
       );
 
@@ -26,7 +26,7 @@ void main() {
 
       final result = checker.check(
         justWithPatterns: ['*repository.dart'],
-        importDirective: 'my_repository.dart',
+        dependency: 'my_repository.dart',
         filePath: 'lib/my_screen.dart',
       );
 
@@ -40,7 +40,7 @@ void main() {
 
       final result = checker.check(
         justWithPatterns: ['*_viewmodel.dart', '*_widget.dart'],
-        importDirective: 'my_widget.dart',
+        dependency: 'my_widget.dart',
         filePath: 'lib/my_screen.dart',
       );
 
@@ -54,7 +54,7 @@ void main() {
 
       final result = checker.check(
         justWithPatterns: ['*_viewmodel.dart', '*_widget.dart'],
-        importDirective: 'my_helper.dart',
+        dependency: 'my_helper.dart',
         filePath: 'lib/my_screen.dart',
       );
 
@@ -74,7 +74,7 @@ void main() {
 
       checker.check(
         justWithPatterns: ['*_viewmodel.dart', '*_widget.dart'],
-        importDirective: 'my_widget.dart',
+        dependency: 'my_widget.dart',
         filePath: 'lib/my_screen.dart',
       );
 
@@ -82,6 +82,35 @@ void main() {
         '    allowed pattern "*_viewmodel.dart": no match',
         '    allowed pattern "*_widget.dart": match -> allowed',
       ]);
+    });
+
+    test('allows a dependency matched only through its package form', () {
+      final checker = ExclusiveDependenciesRuleChecker(RegexHelper());
+
+      final result = checker.check(
+        justWithPatterns: ['package:shop/domain/*'],
+        dependency: 'lib/domain/helper.dart',
+        packageUri: 'package:shop/domain/helper.dart',
+        filePath: 'lib/domain/use_case.dart',
+      );
+
+      expect(result, isNull);
+    });
+
+    test('violates when neither form matches an allowed pattern', () {
+      final checker = ExclusiveDependenciesRuleChecker(RegexHelper());
+
+      final result = checker.check(
+        justWithPatterns: ['package:shop_ui/*'],
+        dependency: 'lib/data/repo.dart',
+        packageUri: 'package:shop/data/repo.dart',
+        filePath: 'lib/domain/use_case.dart',
+      );
+
+      expect(
+        result,
+        'lib/domain/use_case.dart should depend only on [package:shop_ui/*]',
+      );
     });
   });
 }

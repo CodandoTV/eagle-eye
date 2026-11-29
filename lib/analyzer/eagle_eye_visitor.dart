@@ -2,6 +2,7 @@ import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:eagle_eye/analyzer/checker/exclusive_dependencies_rule_checker.dart';
 import 'package:eagle_eye/analyzer/checker/forbidden_dependencies_rule_checker.dart';
+import 'package:eagle_eye/analyzer/import_uri_resolver.dart';
 import 'package:eagle_eye/analyzer/regex_helper.dart';
 import 'package:eagle_eye/model/eagle_eye_config_item.dart';
 import 'package:eagle_eye/model/violation.dart';
@@ -12,8 +13,9 @@ import 'package:eagle_eye/util/check_reporter.dart';
 ///
 /// The [EagleEyeVisitor] traverses the Dart AST and checks each import
 /// directive to ensure it follows the dependency rules specified in
-/// [configItem]. It only validates **internal imports** belonging to
-/// the same application (filtered using [applicationName]).
+/// [configItem]. It only validates **internal imports**: `package:` URIs of
+/// the analyzed application and relative URIs that resolve into `lib/`, both
+/// resolved through [ImportUriResolver]. External imports are skipped.
 ///
 /// Depending on the configuration, it can:
 /// - Forbid any imports (`noDependsEnabled`)
@@ -55,6 +57,10 @@ class EagleEyeVisitor extends RecursiveAstVisitor<void> {
     this.onCheck,
   });
 
+  late final ImportUriResolver _resolver = ImportUriResolver(
+    applicationName: applicationName,
+  );
+
   @override
   void visitImportDirective(ImportDirective node) {
     super.visitImportDirective(node);
@@ -69,15 +75,23 @@ class EagleEyeVisitor extends RecursiveAstVisitor<void> {
       return;
     }
 
-    if (!importDirective.contains(applicationName)) {
+    final resolved = _resolver.resolve(
+      filePath: filePath,
+      uri: importDirective,
+    );
+    if (resolved == null) {
       onCheck?.call(
         '  skipping external import "$importDirective" (line $lineNumber)',
       );
       return;
     }
 
+    final resolvedSuffix = importDirective == resolved.packageUri
+        ? ''
+        : ' -> "${resolved.canonicalPath}"';
     onCheck?.call(
-      '  internal import "$importDirective" (line $lineNumber)',
+      '  internal import "$importDirective"$resolvedSuffix '
+      '(line $lineNumber)',
     );
 
     if (configItem.dependenciesAllowed == false) {
@@ -101,7 +115,8 @@ class EagleEyeVisitor extends RecursiveAstVisitor<void> {
       );
       String? errorDescription = checker.check(
         noDepsWithPatterns: configItem.forbiddenDependencies!,
-        importDirective: importDirective,
+        dependency: resolved.canonicalPath,
+        packageUri: resolved.packageUri,
         filePath: filePath,
       );
 
@@ -126,7 +141,8 @@ class EagleEyeVisitor extends RecursiveAstVisitor<void> {
       );
       String? errorDescription = checker.check(
         justWithPatterns: configItem.exclusiveDependencies!,
-        importDirective: importDirective,
+        dependency: resolved.canonicalPath,
+        packageUri: resolved.packageUri,
         filePath: filePath,
       );
 

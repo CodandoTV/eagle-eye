@@ -17,20 +17,28 @@ class ExclusiveDependenciesRuleChecker {
   /// [regexHelper] and optional [onCheck] reporter.
   ExclusiveDependenciesRuleChecker(this.regexHelper, {this.onCheck});
 
-  /// Checks if [importDirective] conforms to the specified
+  /// Checks if [dependency] conforms to the specified
   /// [justWithPatterns] for the given [filePath].
+  ///
+  /// [dependency] is EagleEye's canonical internal form (for example
+  /// `lib/data/repo.dart`). [packageUri] is the equivalent
+  /// `package:<app>/...` form, so patterns written in either style match the
+  /// same dependency.
   ///
   /// Returns `null` as soon as the import matches any allowed pattern, or a
   /// violation description if it matches none of them.
   String? check({
     required List<String> justWithPatterns,
-    required String importDirective,
+    required String dependency,
+    String? packageUri,
     required String filePath,
   }) {
+    final dependencies = packageUri == null
+        ? <String>[dependency]
+        : <String>[dependency, packageUri];
     for (var justWithItem in justWithPatterns) {
-      var matches = regexHelper.matchesPattern(
-        importDirective,
-        justWithItem,
+      var matches = dependencies.any(
+        (form) => regexHelper.matchesPattern(form, justWithItem),
       );
       onCheck?.call(
         '    allowed pattern "$justWithItem": '
