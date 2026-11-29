@@ -89,3 +89,7 @@ The `Dependencies Allowed Rule` ensures that some files should remain free of an
 ```
 
 In this case, the all utils should be free of any internal dependencies.
+
+## Empty dependency lists
+
+An empty `forbiddenDependencies` or `exclusiveDependencies` list constrains nothing: EagleEye treats `[]` exactly like an omitted key, and an empty list never hides another constraint in the same rule. Run EagleEye with `--verbose` to see each ignored empty list. To forbid **every** import in a file, use `dependenciesAllowed: false` instead of an empty exclusive list.

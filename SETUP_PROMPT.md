@@ -127,7 +127,8 @@ If the architecture is unclear or doesn't match a specific pattern, use this con
 - Each file must match **at most one** rule. EagleEye validates the configuration before analyzing imports and exits with code 1 when a file matches more than one rule.
 - Only **internal imports** are checked: `package:<app>/...` imports and relative imports that resolve into `lib/`. Imports from other packages and `dart:` URIs are ignored.
 - Dependency patterns are matched against the canonical `lib/...` path and its `package:<app>/...` form, so `data/*`, `lib/data/*` and `package:shop/data/*` all match the same import, whether it is written as a relative or a package import.
-- Each rule object must have **at most one** of: `dependenciesAllowed`, `forbiddenDependencies`, or `exclusiveDependencies`. EagleEye also rejects empty or invalid `filePattern` values and invalid dependency patterns.
+- An empty dependency list (`forbiddenDependencies: []` or `exclusiveDependencies: []`) constrains nothing: it behaves exactly like omitting the key. Remove the key, or use `dependenciesAllowed: false` to forbid every import. Run with `--verbose` to see each ignored empty list.
+- Each rule object must have **at most one** non-empty constraint of: `dependenciesAllowed: false`, `forbiddenDependencies`, or `exclusiveDependencies`. EagleEye also rejects empty or invalid `filePattern` values and invalid dependency patterns.
 
 ---
 
