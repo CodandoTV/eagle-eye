@@ -40,7 +40,8 @@ class ImportUriResolver {
   ///
   /// Returns `null` when [uri] is external: a `dart:` URI, an import from
   /// another package, a URI with another scheme, or a relative URI that
-  /// resolves outside `lib/`.
+  /// resolves outside `lib/`. A URI that names a directory instead of a file
+  /// is not an importable target and is also `null`.
   ResolvedImport? resolve({required String filePath, required String uri}) {
     final parsed = Uri.tryParse(uri);
     if (parsed == null) {
@@ -81,21 +82,18 @@ class ImportUriResolver {
     if (reference.isEmpty || reference.startsWith('/')) {
       return null;
     }
-    final resolved = p.posix.normalize(
-      p.posix.join(p.posix.dirname(filePath), reference),
-    );
-    return _fromLibPath(resolved);
+    return _fromLibPath(p.posix.join(p.posix.dirname(filePath), reference));
   }
 
   ResolvedImport? _fromLibPath(String path) {
+    if (path.endsWith('/')) {
+      return null;
+    }
     final canonicalPath = p.posix.normalize(path);
     if (!canonicalPath.startsWith('lib/')) {
       return null;
     }
     final relativePath = canonicalPath.substring('lib/'.length);
-    if (relativePath.isEmpty || relativePath.endsWith('/')) {
-      return null;
-    }
     return ResolvedImport(
       canonicalPath: canonicalPath,
       packageUri: 'package:$applicationName/$relativePath',

@@ -91,6 +91,11 @@ void main() {
       expect(result?.canonicalPath, 'lib/data/repo.dart');
     });
 
+    test('excludes a URI that names a directory', () {
+      expect(resolve('package:shop/data/'), isNull);
+      expect(resolve('../data/'), isNull);
+    });
+
     test('decodes percent-encoded paths before canonicalizing', () {
       final fromPackage = resolve('package:shop/data/my%20repo.dart');
       final fromRelative = resolve('../data/my%20repo.dart');
