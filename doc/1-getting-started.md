@@ -223,6 +223,24 @@ dart run eagle_eye:main --config path/to/eagle_eye_config.json
 The default remains `eagle_eye_config.json` in the current directory. Relative
 paths are resolved from the current directory; absolute paths are accepted.
 
+### When a file cannot be analyzed
+
+EagleEye keeps going when a single source file cannot be analyzed, so an
+in-progress edit or a permission problem does not hide the rest of the result:
+
+- **Syntax errors** — the file is parsed best-effort. Imports that appear before
+  the first error are still checked, and a warning names the file and the line
+  of the first error. Imports after the first error cannot be recovered. Run
+  with `--verbose` to list every parser diagnostic. A syntax error does not
+  change the exit code by itself.
+- **Unreadable source files** — the file is named in a warning and skipped; the
+  rest of `lib/` is still analyzed.
+- **Invalid `pubspec.yaml` or unreadable configuration file** — the run stops
+  with a friendly error and exit code 1, because the analysis cannot be set up.
+
+Unexpected failures print a single error message instead of a stack trace; pass
+`--verbose` to include the stack trace when reporting a bug.
+
 ---
 
 ## 6. Optional — integrate into CI/CD
@@ -234,7 +252,7 @@ Add to your CI pipeline (e.g. GitHub Actions, GitLab CI):
   run: dart run eagle_eye:main
 ```
 
-Eagle Eye exits with code 1 on violations, so the CI step will fail automatically if architecture rules are broken. It also exits with code 1 when it cannot set up the analysis — for example when `pubspec.yaml` declares no usable app `name` — printing `❌ Unable to detect the name of your app` instead of a stack trace.
+Eagle Eye exits with code 1 on violations, so the CI step will fail automatically if architecture rules are broken. It also exits with code 1 when it cannot set up the analysis — for example when `pubspec.yaml` declares no usable app `name` or is not valid YAML — printing an actionable message instead of a stack trace.
 
 ---
 
