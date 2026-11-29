@@ -1,9 +1,11 @@
 import 'dart:io';
 
+import 'package:eagle_eye/data/dart_source_loader.dart';
 import 'package:eagle_eye/data/eagle_eye_repository.dart';
 import 'package:eagle_eye/model/eagle_eye_config.dart';
 import 'package:eagle_eye/model/eagle_eye_config_item.dart';
 import 'package:eagle_eye/model/exceptions/eagle_eye_exception.dart';
+import 'package:eagle_eye/model/exceptions/unreadable_file_exception.dart';
 import 'package:eagle_eye/model/violation.dart';
 import 'package:eagle_eye/service_locator.dart';
 import 'package:eagle_eye/util/check_reporter.dart';
@@ -97,11 +99,30 @@ class EagleEyeLauncher {
       );
 
       List<Violation> errors = [];
+      var skippedFiles = 0;
+      var filesWithSyntaxErrors = 0;
 
       for (final path in dartPaths) {
         onCheck?.call('Checking $path');
 
-        final source = _locator.dartSourceLoader.load(path);
+        final LoadedDartSource source;
+        try {
+          source = _locator.dartSourceLoader.load(path);
+        } on UnreadableFileException catch (e) {
+          skippedFiles++;
+          LoggerHelper.printWarning(
+            'Skipping ${e.path}: ${e.reason}. '
+            'EagleEye could not analyze this file.',
+          );
+          onCheck?.call('  skipped: ${e.message}');
+          continue;
+        }
+
+        if (source.hasSyntaxErrors) {
+          filesWithSyntaxErrors++;
+          _reportSyntaxErrors(source, path, onCheck);
+        }
+
         final unit = source.unit;
         EagleEyeConfigItem? eagleEyeItem = matcher.find(path);
         if (eagleEyeItem != null) {
@@ -123,6 +144,15 @@ class EagleEyeLauncher {
         'Checked ${dartPaths.length} file(s); '
         '${errors.length} violation(s) found',
       );
+      if (skippedFiles > 0) {
+        onCheck?.call('Skipped $skippedFiles unreadable file(s)');
+      }
+      if (filesWithSyntaxErrors > 0) {
+        onCheck?.call(
+          '$filesWithSyntaxErrors file(s) had syntax errors and were '
+          'analyzed partially',
+        );
+      }
 
       if (errors.isNotEmpty) {
         final output = _locator.outputRenderer.format(errors);
@@ -137,6 +167,51 @@ class EagleEyeLauncher {
     } on EagleEyeException catch (e) {
       LoggerHelper.printError(e.message);
       exit(1);
+    } on Exception catch (e, stackTrace) {
+      LoggerHelper.printError(
+        '❌ EagleEye could not finish the analysis: $e\n\n'
+        'Run with --verbose to see the full stack trace.',
+      );
+      if (options.verbose) {
+        print(stackTrace);
+      }
+      exit(1);
+    }
+  }
+
+  /// Prints one warning for a file with syntax errors and, when [onCheck] is
+  /// available, the details of every diagnostic.
+  ///
+  /// The imports before the first error are still analyzed, so the warning
+  /// names the first error location. Diagnostics that precede an import hide
+  /// it from the analysis; the message states that the file was only analyzed
+  /// partially.
+  void _reportSyntaxErrors(
+    LoadedDartSource source,
+    String path,
+    CheckReporter? onCheck,
+  ) {
+    final diagnostics = [...source.syntaxErrors]
+      ..sort((a, b) => a.offset.compareTo(b.offset));
+    final firstLocation = source.unit.lineInfo.getLocation(
+      diagnostics.first.offset,
+    );
+    LoggerHelper.printWarning(
+      '$path has ${diagnostics.length} syntax error(s). '
+      'EagleEye analyzed the imports it could parse. '
+      'First error at line ${firstLocation.lineNumber}; '
+      'run with --verbose for details.',
+    );
+
+    if (onCheck == null) {
+      return;
+    }
+    for (final diagnostic in diagnostics) {
+      final location = source.unit.lineInfo.getLocation(diagnostic.offset);
+      onCheck(
+        '  syntax error at ${location.lineNumber}:'
+        '${location.columnNumber}: ${diagnostic.message}',
+      );
     }
   }
 }
