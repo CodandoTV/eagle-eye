@@ -204,7 +204,7 @@ class FileHelper {
     try {
       yaml = loadYaml(content);
     } on YamlException catch (e) {
-      throw InvalidPubspecException(_yamlErrorDetails(e));
+      throw InvalidPubspecException(pubspecPath, _yamlErrorDetails(e));
     }
 
     if (yaml is! YamlMap) {

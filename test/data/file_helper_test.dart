@@ -402,7 +402,8 @@ void main() {
         () => fileHelper.getApplicationName(pubspecPath: path),
         throwsA(
           isA<InvalidPubspecException>()
-              .having((e) => e.message, 'message', contains('pubspec.yaml'))
+              .having((e) => e.path, 'path', path)
+              .having((e) => e.message, 'message', contains(path))
               .having(
                 (e) => e.details,
                 'details',
