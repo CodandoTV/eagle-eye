@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:eagle_eye/data/dart_source_loader.dart';
+import 'package:eagle_eye/model/exceptions/unreadable_file_exception.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -17,15 +18,79 @@ void main() {
       directory.deleteSync(recursive: true);
     });
 
+    String writeSource(String name, String content) {
+      final file = File('${directory.path}/$name')..writeAsStringSync(content);
+      return file.path;
+    }
+
     test('parses a Dart file into a compilation unit', () {
-      final file = File('${directory.path}/sample.dart');
-      file.writeAsStringSync(
+      final path = writeSource(
+        'sample.dart',
         "import 'package:eagle_eye/service_locator.dart';",
       );
 
-      final unit = loader.load(file.path);
+      final source = loader.load(path);
 
-      expect(unit.directives, hasLength(1));
+      expect(source.unit.directives, hasLength(1));
+      expect(source.syntaxErrors, isEmpty);
+      expect(source.hasSyntaxErrors, isFalse);
     });
+
+    test('keeps imports parsed before a syntax error', () {
+      final path = writeSource(
+        'broken.dart',
+        "import 'package:app/data/x.dart';\nclass {{{ oops\n",
+      );
+
+      final source = loader.load(path);
+
+      expect(source.hasSyntaxErrors, isTrue);
+      expect(source.unit.directives, hasLength(1));
+    });
+
+    test('returns an empty unit when the syntax error precedes the import', () {
+      final path = writeSource(
+        'broken_first.dart',
+        "class {{{ oops\nimport 'package:app/data/x.dart';\n",
+      );
+
+      final source = loader.load(path);
+
+      expect(source.hasSyntaxErrors, isTrue);
+      expect(source.unit.directives, isEmpty);
+    });
+
+    test('reports a missing file as unreadable', () {
+      final path = '${directory.path}/missing.dart';
+
+      expect(
+        () => loader.load(path),
+        throwsA(
+          isA<UnreadableFileException>().having(
+            (exception) => exception.path,
+            'path',
+            path,
+          ),
+        ),
+      );
+    });
+
+    test(
+      'reports a file without read permission as unreadable',
+      () {
+        final path = writeSource(
+          'unreadable.dart',
+          "import 'package:app/data/x.dart';",
+        );
+        Process.runSync('chmod', ['000', path]);
+        addTearDown(() => Process.runSync('chmod', ['644', path]));
+
+        expect(
+          () => loader.load(path),
+          throwsA(isA<UnreadableFileException>()),
+        );
+      },
+      skip: Platform.isWindows ? 'chmod is not available on Windows' : false,
+    );
   });
 }

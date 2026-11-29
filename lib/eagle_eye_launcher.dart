@@ -101,7 +101,8 @@ class EagleEyeLauncher {
       for (final path in dartPaths) {
         onCheck?.call('Checking $path');
 
-        final unit = _locator.dartSourceLoader.load(path);
+        final source = _locator.dartSourceLoader.load(path);
+        final unit = source.unit;
         EagleEyeConfigItem? eagleEyeItem = matcher.find(path);
         if (eagleEyeItem != null) {
           final visitor = _locator.createVisitor(
