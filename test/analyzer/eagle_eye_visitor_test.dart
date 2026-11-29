@@ -11,13 +11,14 @@ void main() {
       required String source,
       required EagleEyeConfigItem configItem,
       required List<String> messages,
+      String filePath = 'lib/model/user.dart',
     }) {
       final unit = parseString(content: source).unit;
       final violations = <Violation>[];
 
       final visitor = EagleEyeVisitor(
         configItem: configItem,
-        filePath: 'lib/model/user.dart',
+        filePath: filePath,
         applicationName: 'my_app',
         errorCallback: violations.add,
         regexHelper: RegexHelper(),
@@ -137,6 +138,168 @@ void main() {
       expect(
         messages,
         contains('    allowed pattern "*_widget.dart": no match'),
+      );
+    });
+
+    test('reports a relative import like its package spelling', () {
+      final messages = <String>[];
+      final violations = analyze(
+        source: "import '../data/repo.dart';\n"
+            "import 'package:my_app/data/repo.dart';\n",
+        configItem: EagleEyeConfigItem(
+          filePattern: 'lib/domain/*',
+          forbiddenDependencies: ['data/*'],
+          name: 'domain-no-data',
+        ),
+        messages: messages,
+        filePath: 'lib/domain/use_case.dart',
+      );
+
+      expect(violations, hasLength(2));
+      expect(
+        violations.map((violation) => violation.ruleType),
+        everyElement(RuleType.forbiddenDependency),
+      );
+      expect(
+        violations.map((violation) => violation.description),
+        everyElement(
+          'lib/domain/use_case.dart should not depends on '
+          'lib/data/repo.dart',
+        ),
+      );
+      expect(
+        violations.map((violation) => violation.importUri),
+        ['../data/repo.dart', 'package:my_app/data/repo.dart'],
+      );
+    });
+
+    test('resolves sibling imports before matching', () {
+      final messages = <String>[];
+      final violations = analyze(
+        source: "import './repo.dart';\nimport 'helper.dart';\n",
+        configItem: EagleEyeConfigItem(
+          filePattern: 'lib/domain/*',
+          forbiddenDependencies: ['lib/domain/*'],
+          name: 'domain-no-self',
+        ),
+        messages: messages,
+        filePath: 'lib/domain/use_case.dart',
+      );
+
+      expect(violations, hasLength(2));
+      expect(
+        violations.map((violation) => violation.importUri),
+        ['./repo.dart', 'helper.dart'],
+      );
+    });
+
+    test('resolves a multi-level parent import before matching', () {
+      final messages = <String>[];
+      final violations = analyze(
+        source: "import '../../data/repo.dart';\n",
+        configItem: EagleEyeConfigItem(
+          filePattern: 'lib/domain/*',
+          forbiddenDependencies: ['lib/data/*'],
+          name: 'domain-no-data',
+        ),
+        messages: messages,
+        filePath: 'lib/domain/deep/use_case.dart',
+      );
+
+      expect(violations, hasLength(1));
+      expect(violations.single.importUri, '../../data/repo.dart');
+      expect(
+        violations.single.description,
+        'lib/domain/deep/use_case.dart should not depends on '
+        'lib/data/repo.dart',
+      );
+    });
+
+    test('reports a relative import when no dependency is allowed', () {
+      final messages = <String>[];
+      final violations = analyze(
+        source: "import '../data/repo.dart';\n",
+        configItem: EagleEyeConfigItem(
+          filePattern: 'lib/model/*',
+          dependenciesAllowed: false,
+          name: 'models-no-imports',
+        ),
+        messages: messages,
+        filePath: 'lib/model/user.dart',
+      );
+
+      expect(violations, hasLength(1));
+      expect(violations.single.ruleType, RuleType.noImportsAllowed);
+      expect(violations.single.importUri, '../data/repo.dart');
+    });
+
+    test('matches a package pattern against a relative import', () {
+      final messages = <String>[];
+      final violations = analyze(
+        source: "import '../data/repo.dart';\n",
+        configItem: EagleEyeConfigItem(
+          filePattern: 'lib/domain/*',
+          forbiddenDependencies: ['package:my_app/data/*'],
+          name: 'domain-no-data',
+        ),
+        messages: messages,
+        filePath: 'lib/domain/use_case.dart',
+      );
+
+      expect(violations, hasLength(1));
+    });
+
+    test('keeps external imports unchecked', () {
+      final messages = <String>[];
+      final violations = analyze(
+        source: "import 'dart:async';\n"
+            "import 'package:flutter/material.dart';\n"
+            "import 'package:my_app_ui/widget.dart';\n"
+            "import 'package:workshop/utils.dart';\n"
+            "import 'package:myshop/utils.dart';\n"
+            "import '../../tool/helper.dart';\n",
+        configItem: EagleEyeConfigItem(
+          filePattern: 'lib/domain/*',
+          dependenciesAllowed: false,
+          name: 'domain-no-imports',
+        ),
+        messages: messages,
+        filePath: 'lib/domain/use_case.dart',
+      );
+
+      expect(violations, isEmpty);
+      expect(
+        messages.where((message) => message.startsWith('  skipping external')),
+        hasLength(6),
+      );
+    });
+
+    test('logs the resolved path for relative imports', () {
+      final messages = <String>[];
+      analyze(
+        source: "import '../data/repo.dart';\n"
+            "import 'package:my_app/data/repo.dart';\n",
+        configItem: EagleEyeConfigItem(
+          filePattern: 'lib/domain/*',
+          forbiddenDependencies: ['data/*'],
+          name: 'domain-no-data',
+        ),
+        messages: messages,
+        filePath: 'lib/domain/use_case.dart',
+      );
+
+      expect(
+        messages,
+        contains(
+          '  internal import "../data/repo.dart" -> "lib/data/repo.dart" '
+          '(line 1)',
+        ),
+      );
+      expect(
+        messages,
+        contains(
+          '  internal import "package:my_app/data/repo.dart" (line 2)',
+        ),
       );
     });
   });
