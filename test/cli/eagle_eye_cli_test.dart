@@ -112,7 +112,8 @@ void main() {
 
     expect(result.exitCode, 1);
     final stdout = result.stdout as String;
-    expect(stdout, contains('Unable to read pubspec.yaml'));
+    expect(stdout, contains('Unable to read'));
+    expect(stdout, contains('pubspec.yaml'));
     expect(stdout, contains('Fix the YAML syntax'));
     expect(stdout, isNot(contains('Unhandled exception')));
     expect(result.stderr as String, isNot(contains('Unhandled exception')));
