@@ -122,14 +122,15 @@ If the architecture is unclear or doesn't match a specific pattern, use this con
 - `filePattern` matches against the full file path relative to `lib/`. Use `*` as a wildcard.
 - Paths are normalized to forward slashes before matching, so a pattern written with `/` also matches files on Windows. **Patterns must use `/` too**: EagleEye rejects a `filePattern` containing a backslash, because such a pattern would silently match no files.
 - Each file must match **at most one** rule. EagleEye validates the configuration before analyzing imports and exits with code 1 when a file matches more than one rule.
-- Only **internal imports** (those containing your app name) are checked. External package imports are ignored.
+- Only **internal imports** are checked: `package:<app>/...` imports and relative imports that resolve into `lib/`. Imports from other packages and `dart:` URIs are ignored.
+- Dependency patterns are matched against the canonical `lib/...` path and its `package:<app>/...` form, so `data/*`, `lib/data/*` and `package:shop/data/*` all match the same import, whether it is written as a relative or a package import.
 - Each rule object must have **at most one** of: `dependenciesAllowed`, `forbiddenDependencies`, or `exclusiveDependencies`. EagleEye also rejects empty or invalid `filePattern` values and invalid dependency patterns.
 
 ---
 
-## 3. Configure `analysis_options.yaml`
+## 3. (Optional) Configure `analysis_options.yaml`
 
-Eagle Eye requires package-style imports (not relative imports). Ensure this lint rule is set to `error`.
+EagleEye resolves relative imports before applying rules, so package-style imports are a style choice, not a requirement. Setting this lint rule to `error` is still recommended.
 
 **If the file does not exist**, create it:
 
@@ -148,13 +149,13 @@ analyzer:
         # ... other existing error rules
 ```
 
-This enforces imports like:
+This prefers imports like:
 
 ```dart
-// GOOD - package import
+// RECOMMENDED - package import
 import 'package:my_app/utils/helper.dart';
 
-// BAD - relative import
+// ALSO CHECKED - relative import
 import '../utils/helper.dart';
 ```
 
@@ -242,7 +243,7 @@ Eagle Eye exits with code 1 on violations, so the CI step will fail automaticall
 | File | Action | Purpose |
 |---|---|---|
 | `eagle_eye_config.json` | Create | Architecture rules |
-| `analysis_options.yaml` | Create or modify | Enable `avoid_relative_lib_imports: error` |
+| `analysis_options.yaml` | Optional | Enable `avoid_relative_lib_imports: error` |
 | `pubspec.yaml` | Modify | Add `eagle_eye` as dev dependency |
 
 After completing all steps, run `dart run eagle_eye:main` to confirm everything works.

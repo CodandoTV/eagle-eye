@@ -36,13 +36,16 @@ dev_dependencies:
 
 ### Quick setup
 
-1. **Enable the lint rule** in `analysis_options.yaml`:
+1. **(Optional) Prefer package-style imports** in `analysis_options.yaml`:
 
 ```yaml
 analyzer:
     errors:
         avoid_relative_lib_imports: error
 ```
+
+EagleEye resolves relative imports too, so this lint is a style choice rather
+than a requirement.
 
 2. **Create `eagle_eye_config.json`** at your project root:
 

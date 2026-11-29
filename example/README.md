@@ -27,7 +27,7 @@ The second rule states that my `ViewModels` must not depend on any screen-relate
 
 I also have a third rule that enforces that our handler classes should not have any dependencies at all.
 
-## 2. Make sure you have a lint rule to avoid relative imports
+## 2. (Optional) Prefer package imports over relative imports
 
 ```yaml
 # analysis_options.yaml
@@ -37,19 +37,19 @@ analyzer:
         avoid_relative_lib_imports: error
 ```
 
-In this way, we are forcing the internal imports to have the app name:
+EagleEye resolves relative imports too, so this lint is a style preference:
 
 ```dart
-// BAD ❌ (relative import)
+// DISCOURAGED ❌ (relative import)
 import '../utils/helper.dart';
 ```
 
 ```dart
-// GOOD ✅ (package import)
+// RECOMMENDED ✅ (package import)
 import 'package:my_app/utils/helper.dart';
 ```
 
-Ensure that this lint rule is enabled for EagleEye to function correctly.
+Both forms are checked by EagleEye; package imports remain the recommended form.
 
 ## 3. Add Eagle Eye dependency
 
