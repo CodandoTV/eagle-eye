@@ -225,7 +225,7 @@ void main() {
     test('key errors extend EagleEyeException', () {
       final legacy = InvalidJsonKeyException();
       expect(legacy, isA<EagleEyeException>());
-      expect(legacy.message, contains('doNotWithPatterns'));
+      expect(legacy.message, contains('Invalid keys found'));
       expect(
         UnknownJsonKeyException(
           ruleLabel: 'Rule #1',

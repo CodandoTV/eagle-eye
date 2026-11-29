@@ -42,6 +42,7 @@ class JsonConverter {
           ruleLabel: ruleLabel,
           deprecatedKey: key,
           replacement: replacement,
+          deprecatedKeys: ConfigKeys.deprecatedItemKeys,
         );
       }
       if (!ConfigKeys.validItemKeys.contains(key)) {
