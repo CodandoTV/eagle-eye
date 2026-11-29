@@ -2,9 +2,12 @@ import 'dart:io';
 
 import 'package:eagle_eye/data/file_helper.dart';
 import 'package:eagle_eye/model/exceptions/application_name_not_found_exception.dart';
+import 'package:eagle_eye/model/exceptions/config_file_not_found_exception.dart';
 import 'package:eagle_eye/model/exceptions/eagle_eye_exception.dart';
 import 'package:eagle_eye/model/exceptions/empty_dart_file_list_exception.dart';
 import 'package:eagle_eye/model/exceptions/invalid_file_selection_exception.dart';
+import 'package:eagle_eye/model/exceptions/invalid_pubspec_exception.dart';
+import 'package:eagle_eye/model/exceptions/unreadable_file_exception.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -391,5 +394,88 @@ void main() {
       expect(exception.message, contains('name of your app'));
       expect(exception.message, contains('pubspec.yaml'));
     });
+
+    test('reports invalid YAML as a friendly pubspec error', () {
+      final path = writePubspec('name: [unclosed\n');
+
+      expect(
+        () => fileHelper.getApplicationName(pubspecPath: path),
+        throwsA(
+          isA<InvalidPubspecException>()
+              .having((e) => e.message, 'message', contains('pubspec.yaml'))
+              .having(
+                (e) => e.details,
+                'details',
+                contains('Error on line'),
+              )
+              .having(
+                (e) => e.message,
+                'message',
+                contains('Fix the YAML syntax'),
+              ),
+        ),
+      );
+    });
+
+    test(
+      'reports an unreadable pubspec as an unreadable file',
+      () {
+        final path = writePubspec('name: my_app\n');
+        Process.runSync('chmod', ['000', path]);
+        addTearDown(() => Process.runSync('chmod', ['644', path]));
+
+        expect(
+          () => fileHelper.getApplicationName(pubspecPath: path),
+          throwsA(isA<UnreadableFileException>()),
+        );
+      },
+      skip: Platform.isWindows ? 'chmod is not available on Windows' : false,
+    );
+  });
+
+  group('FileHelper.getAndCheckIfConfigFileExists', () {
+    late FileHelper fileHelper;
+    late Directory directory;
+
+    setUp(() {
+      fileHelper = FileHelper();
+      directory = Directory.systemTemp.createTempSync('eagle_eye_config');
+    });
+
+    tearDown(() {
+      directory.deleteSync(recursive: true);
+    });
+
+    test('returns the configuration file content', () async {
+      final path = '${directory.path}/eagle_eye_config.json';
+      File(path).writeAsStringSync('[]');
+
+      expect(await fileHelper.getAndCheckIfConfigFileExists(path), '[]');
+    });
+
+    test('reports a missing configuration file', () async {
+      final path = '${directory.path}/missing.json';
+
+      await expectLater(
+        fileHelper.getAndCheckIfConfigFileExists(path),
+        throwsA(isA<ConfigFileNotFoundException>()),
+      );
+    });
+
+    test(
+      'reports an unreadable configuration file',
+      () async {
+        final path = '${directory.path}/eagle_eye_config.json';
+        File(path).writeAsStringSync('[]');
+        Process.runSync('chmod', ['000', path]);
+        addTearDown(() => Process.runSync('chmod', ['644', path]));
+
+        await expectLater(
+          fileHelper.getAndCheckIfConfigFileExists(path),
+          throwsA(isA<UnreadableFileException>()),
+        );
+      },
+      skip: Platform.isWindows ? 'chmod is not available on Windows' : false,
+    );
   });
 }
