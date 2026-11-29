@@ -242,4 +242,42 @@ void main() {
     expect(stdout, isNot(contains('should depend only on')));
     expect(result.stderr as String, isNot(contains('Unhandled exception')));
   });
+
+  test('reports forbidden exports and conditional import URIs', () async {
+    writePubspec();
+    writeFixtureFile(
+      'eagle_eye_config.json',
+      '[\n'
+      '  {\n'
+      '    "filePattern": "lib/domain/*",\n'
+      '    "forbiddenDependencies": ["data/*"],\n'
+      '    "name": "domain-no-data"\n'
+      '  }\n'
+      ']\n',
+    );
+    writeFixtureFile('lib/data/repo.dart', 'class Repo {}\n');
+    writeFixtureFile('lib/domain/stub.dart', 'class Stub {}\n');
+    writeFixtureFile(
+      'lib/domain/index.dart',
+      "export 'package:fixture_app/data/repo.dart';\n",
+    );
+    writeFixtureFile(
+      'lib/domain/use_case.dart',
+      "import 'stub.dart' if (dart.library.io) "
+      "'package:fixture_app/data/repo.dart';\n",
+    );
+
+    final result = await runCli();
+
+    expect(result.exitCode, 1);
+    final stdout = result.stdout as String;
+    expect(stdout, contains('lib/domain/index.dart'));
+    expect(stdout, contains("export 'package:fixture_app/data/repo.dart';"));
+    expect(stdout, contains("import 'package:fixture_app/data/repo.dart';"));
+    expect(
+      stdout,
+      contains('✗ Verification failed: 2 errors in 2 files'),
+    );
+    expect(result.stderr as String, isNot(contains('Unhandled exception')));
+  });
 }
