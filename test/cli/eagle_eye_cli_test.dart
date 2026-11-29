@@ -1,0 +1,173 @@
+import 'dart:io';
+import 'dart:isolate';
+
+import 'package:path/path.dart' as p;
+import 'package:test/test.dart';
+
+void main() {
+  late Directory repositoryRoot;
+  late Directory fixture;
+  late String mainScript;
+  late String packageConfig;
+
+  setUpAll(() async {
+    final libUri = await Isolate.resolvePackageUri(
+      Uri.parse('package:eagle_eye/'),
+    );
+    repositoryRoot = Directory(p.dirname(libUri!.toFilePath()));
+    mainScript = p.join(repositoryRoot.path, 'bin', 'main.dart');
+    packageConfig = p.join(
+      repositoryRoot.path,
+      '.dart_tool',
+      'package_config.json',
+    );
+    if (!File(mainScript).existsSync() ||
+        !File(packageConfig).existsSync()) {
+      fail('Expected the eagle_eye package root at ${repositoryRoot.path}');
+    }
+  });
+
+  setUp(() {
+    fixture = Directory.systemTemp.createTempSync('eagle_eye_cli');
+  });
+
+  tearDown(() {
+    fixture.deleteSync(recursive: true);
+  });
+
+  void writeFixtureFile(String relativePath, String content) {
+    final file = File(p.join(fixture.path, relativePath));
+    file.parent.createSync(recursive: true);
+    file.writeAsStringSync(content);
+  }
+
+  void writePubspec({String name = 'fixture_app'}) {
+    writeFixtureFile('pubspec.yaml', 'name: $name\n');
+  }
+
+  void writeConfig() {
+    writeFixtureFile(
+      'eagle_eye_config.json',
+      '[\n'
+      '  {\n'
+      '    "filePattern": "*/model/*",\n'
+      '    "dependenciesAllowed": false,\n'
+      '    "name": "models-no-imports"\n'
+      '  }\n'
+      ']\n',
+    );
+  }
+
+  Future<ProcessResult> runCli({List<String> args = const []}) {
+    return Process.run(
+      Platform.resolvedExecutable,
+      ['--packages=$packageConfig', mainScript, ...args],
+      workingDirectory: fixture.path,
+      environment: {'CI': 'true'},
+    );
+  }
+
+  test('checks the imports parsed before a syntax error', () async {
+    writePubspec();
+    writeConfig();
+    writeFixtureFile('lib/data/x.dart', 'class X {}\n');
+    writeFixtureFile(
+      'lib/model/broken.dart',
+      "import 'package:fixture_app/data/x.dart';\n"
+      'class {{{ oops\n',
+    );
+
+    final result = await runCli();
+
+    expect(result.exitCode, 1);
+    final stdout = result.stdout as String;
+    expect(stdout, contains('syntax error(s)'));
+    expect(stdout, contains("import 'package:fixture_app/data/x.dart'"));
+    expect(stdout, isNot(contains('Unhandled exception')));
+    expect(result.stderr as String, isNot(contains('Unhandled exception')));
+  });
+
+  test('warns about a syntax error without failing when rules pass', () async {
+    writePubspec();
+    writeConfig();
+    writeFixtureFile('lib/model/broken.dart', 'class {{{ oops\n');
+
+    final result = await runCli(args: ['--verbose']);
+
+    expect(result.exitCode, 0);
+    final stdout = result.stdout as String;
+    expect(stdout, contains('syntax error(s)'));
+    expect(stdout, contains('syntax error at'));
+    expect(stdout, contains('Verification finished'));
+    expect(stdout, isNot(contains('Unhandled exception')));
+    expect(result.stderr as String, isNot(contains('Unhandled exception')));
+  });
+
+  test('reports invalid pubspec YAML without a stack trace', () async {
+    writeFixtureFile('pubspec.yaml', 'name: [unclosed\n');
+    writeConfig();
+    writeFixtureFile('lib/model/a.dart', 'class A {}\n');
+
+    final result = await runCli();
+
+    expect(result.exitCode, 1);
+    final stdout = result.stdout as String;
+    expect(stdout, contains('Unable to read pubspec.yaml'));
+    expect(stdout, contains('Fix the YAML syntax'));
+    expect(stdout, isNot(contains('Unhandled exception')));
+    expect(result.stderr as String, isNot(contains('Unhandled exception')));
+  });
+
+  test(
+    'skips an unreadable source file and keeps analyzing the rest',
+    () async {
+      writePubspec();
+      writeConfig();
+      writeFixtureFile('lib/data/x.dart', 'class X {}\n');
+      writeFixtureFile(
+        'lib/model/violating.dart',
+        "import 'package:fixture_app/data/x.dart';\n",
+      );
+      final blocked = File(
+        p.join(fixture.path, 'lib', 'model', 'blocked.dart'),
+      )..writeAsStringSync("import 'package:fixture_app/data/x.dart';\n");
+      Process.runSync('chmod', ['000', blocked.path]);
+      addTearDown(() => Process.runSync('chmod', ['644', blocked.path]));
+
+      final result = await runCli();
+
+      expect(result.exitCode, 1);
+      final stdout = result.stdout as String;
+      expect(stdout, contains('Skipping lib/model/blocked.dart'));
+      expect(stdout, contains('lib/model/violating.dart'));
+      expect(stdout, isNot(contains('Unhandled exception')));
+      expect(result.stderr as String, isNot(contains('Unhandled exception')));
+    },
+    skip: Platform.isWindows ? 'chmod is not available on Windows' : false,
+  );
+
+  test(
+    'reports an unexpected I/O failure without a stack trace',
+    () async {
+      writePubspec();
+      writeConfig();
+      writeFixtureFile('lib/model/a.dart', 'class A {}\n');
+      final blocked = Directory(p.join(fixture.path, 'lib', 'blocked'))
+        ..createSync();
+      File(p.join(blocked.path, 'hidden.dart')).writeAsStringSync('');
+      Process.runSync('chmod', ['000', blocked.path]);
+      addTearDown(() => Process.runSync('chmod', ['755', blocked.path]));
+
+      final result = await runCli();
+
+      expect(result.exitCode, 1);
+      final stdout = result.stdout as String;
+      expect(stdout, contains('EagleEye could not finish the analysis'));
+      expect(stdout, contains('--verbose'));
+      expect(stdout, isNot(contains('Unhandled exception')));
+      expect(result.stderr as String, isNot(contains('Unhandled exception')));
+      expect(result.stderr as String, isNot(contains('#0')));
+    },
+    skip: Platform.isWindows ? 'chmod is not available on Windows' : false,
+  );
+}
