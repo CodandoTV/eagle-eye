@@ -60,17 +60,23 @@ void main() {
       expect(source.unit.directives, isEmpty);
     });
 
-    test('reports a missing file as unreadable', () {
+    test('reports a missing file as unreadable with the OS reason', () {
       final path = '${directory.path}/missing.dart';
 
       expect(
         () => loader.load(path),
         throwsA(
-          isA<UnreadableFileException>().having(
-            (exception) => exception.path,
-            'path',
-            path,
-          ),
+          isA<UnreadableFileException>()
+              .having((exception) => exception.path, 'path', path)
+              // The reason must carry `dart:io`'s operating-system
+              // description instead of the analyzer's generic wrapper
+              // message, which drops `osError`.
+              .having((exception) => exception.reason, 'reason', isNotEmpty)
+              .having(
+                (exception) => exception.reason,
+                'reason',
+                isNot('Cannot open file'),
+              ),
         ),
       );
     });

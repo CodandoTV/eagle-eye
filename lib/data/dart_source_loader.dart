@@ -1,9 +1,10 @@
+import 'dart:io';
+
 import 'package:analyzer/dart/analysis/features.dart';
 import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/diagnostic/diagnostic.dart';
-import 'package:analyzer/file_system/file_system.dart' show FileSystemException;
 import 'package:eagle_eye/model/exceptions/unreadable_file_exception.dart';
 
 /// The outcome of loading a Dart source file.
@@ -43,16 +44,19 @@ class DartSourceLoader {
   ///
   /// Throws an [UnreadableFileException] when the file cannot be read.
   LoadedDartSource load(String path) {
-    final ParseStringResult result;
+    final String content;
     try {
-      result = parseFile(
-        path: path,
-        featureSet: FeatureSet.latestLanguageVersion(),
-        throwIfDiagnostics: false,
-      );
+      content = File(path).readAsStringSync();
     } on FileSystemException catch (e) {
-      throw UnreadableFileException(path, e.message);
+      throw UnreadableFileException(path, e.osError?.message ?? e.message);
     }
+
+    final ParseStringResult result = parseString(
+      content: content,
+      path: path,
+      featureSet: FeatureSet.latestLanguageVersion(),
+      throwIfDiagnostics: false,
+    );
 
     return LoadedDartSource(unit: result.unit, syntaxErrors: result.errors);
   }
