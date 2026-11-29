@@ -49,14 +49,22 @@ class ImportUriResolver {
     if (parsed.scheme == 'dart') {
       return null;
     }
+    final path = _decodedPath(parsed);
     if (parsed.scheme == 'package') {
-      return _fromPackagePath(parsed.path);
+      return _fromPackagePath(path);
     }
     if (parsed.hasScheme) {
       return null;
     }
-    return _fromRelativePath(filePath: filePath, reference: parsed.path);
+    return _fromRelativePath(filePath: filePath, reference: path);
   }
+
+  /// Returns the percent-decoded path of [uri].
+  ///
+  /// [Uri.path] keeps percent-encoding, so a URI written with an escape, such
+  /// as `my%20file.dart`, would otherwise canonicalize differently from the
+  /// same file discovered on disk (`my file.dart`).
+  String _decodedPath(Uri uri) => uri.pathSegments.join('/');
 
   ResolvedImport? _fromPackagePath(String path) {
     final prefix = '$applicationName/';

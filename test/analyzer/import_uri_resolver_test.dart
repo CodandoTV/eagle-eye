@@ -90,5 +90,15 @@ void main() {
 
       expect(result?.canonicalPath, 'lib/data/repo.dart');
     });
+
+    test('decodes percent-encoded paths before canonicalizing', () {
+      final fromPackage = resolve('package:shop/data/my%20repo.dart');
+      final fromRelative = resolve('../data/my%20repo.dart');
+      final fromRawSpace = resolve('package:shop/data/my repo.dart');
+
+      expect(fromPackage?.canonicalPath, 'lib/data/my repo.dart');
+      expect(fromRelative?.canonicalPath, 'lib/data/my repo.dart');
+      expect(fromRawSpace?.canonicalPath, 'lib/data/my repo.dart');
+    });
   });
 }
