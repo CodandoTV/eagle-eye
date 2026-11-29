@@ -69,7 +69,7 @@ class ServiceLocator {
     );
   }
 
-  /// Creates a visitor that analyzes imports found in [unit].
+  /// Creates a visitor that analyzes the directives found in [unit].
   EagleEyeVisitor createVisitor({
     required EagleEyeConfigItem configItem,
     required String filePath,

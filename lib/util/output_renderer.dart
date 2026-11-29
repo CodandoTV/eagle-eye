@@ -3,7 +3,8 @@ import 'package:eagle_eye/model/violation.dart';
 /// Formats a list of [Violation] objects into a human-readable string.
 ///
 /// Violations are grouped by file path, with each violation showing its
-/// rule type, optional rule name, line number, and the offending import.
+/// rule type, optional rule name, line number, and the offending import or
+/// export.
 class OutputRenderer {
   static const _eagleEmoji = '\u{1F985}';
 
@@ -26,14 +27,14 @@ class OutputRenderer {
     for (final filePath in filePaths) {
       buffer.writeln(filePath);
       for (final v in grouped[filePath]!) {
-        buffer.write('  \u2717 ${_ruleTypeLabel(v.ruleType)}');
+        buffer.write('  \u2717 ${_ruleTypeLabel(v)}');
         if (v.ruleName != null) {
           buffer.write(': "${v.ruleName}"');
         }
         buffer.writeln();
-        final importLine = '    \u2022 ${v.lineNumber}: '
-            "import '${v.importUri}';";
-        buffer.writeln(importLine);
+        final dependencyLine = '    \u2022 ${v.lineNumber}: '
+            "${v.directiveKind.name} '${v.importUri}';";
+        buffer.writeln(dependencyLine);
       }
       buffer.writeln();
     }
@@ -47,10 +48,12 @@ class OutputRenderer {
     return buffer.toString();
   }
 
-  String _ruleTypeLabel(RuleType type) {
-    switch (type) {
+  String _ruleTypeLabel(Violation violation) {
+    switch (violation.ruleType) {
       case RuleType.noImportsAllowed:
-        return 'no-imports-allowed';
+        return violation.directiveKind == DirectiveKind.export
+            ? 'no-dependencies-allowed'
+            : 'no-imports-allowed';
       case RuleType.forbiddenDependency:
         return 'forbidden-dependency';
       case RuleType.exclusiveDependency:

@@ -24,7 +24,7 @@ import 'package:eagle_eye/util/logger_helper.dart';
 /// 5. Validates the configuration with [EagleEyeConfigValidator], rejecting
 /// invalid rules and files matched by more than one rule.
 /// 6. Uses [EagleEyeMatcher] to find which rules apply to each file.
-/// 7. Uses [EagleEyeVisitor] to analyze imports and collect violations.
+/// 7. Uses [EagleEyeVisitor] to analyze directives and collect violations.
 /// 8. Logs errors using [LoggerHelper] and exits with a non-zero code if
 /// violations exist.
 class EagleEyeLauncher {
@@ -39,11 +39,11 @@ class EagleEyeLauncher {
   /// Launches the Eagle Eye analysis on the current Dart project.
   ///
   /// Accepts the raw command-line [args]. Pass `--verbose` (or `-v`) to print
-  /// every configuration, file, import, and pattern check performed.
+  /// every configuration, file, directive, and pattern check performed.
   ///
   /// This method:
   /// - Loads the configuration file and Dart source files.
-  /// - Validates internal imports according to the rules defined in the
+  /// - Validates internal imports and exports against the rules in the
   /// configuration.
   /// - Collects all errors and prints them to the console.
   /// - Exits the process with a non-zero code if violations are found or
@@ -182,10 +182,10 @@ class EagleEyeLauncher {
   /// Prints one warning for a file with syntax errors and, when [onCheck] is
   /// available, the details of every diagnostic.
   ///
-  /// The imports before the first error are still analyzed, so the warning
-  /// names the first error location. Diagnostics that precede an import hide
-  /// it from the analysis; the message states that the file was only analyzed
-  /// partially.
+  /// The directives before the first error are still analyzed, so the warning
+  /// names the first error location. Diagnostics that precede a directive
+  /// hide it from the analysis; the message states that the file was only
+  /// analyzed partially.
   void _reportSyntaxErrors(
     LoadedDartSource source,
     String path,

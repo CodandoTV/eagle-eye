@@ -2,6 +2,12 @@
 
 We have several rules already defined in the plugin. You can create some rule too, take a look in our section about [contributions](./3-contributions.md).
 
+## What counts as a dependency
+
+EagleEye treats `import` and `export` directives alike: exporting a library re-exports its contents, so a forbidden or non-exclusive export is reported exactly like the equivalent import. Every URI of a conditional directive is checked — in `import 'web.dart' if (dart.library.io) 'io.dart';` both URIs are evaluated even though only one is loaded at run time. Violations show the directive keyword (`import` or `export`), and `dependenciesAllowed: false` reports an export as `no-dependencies-allowed`.
+
+`part` and `part of` directives are out of scope and are not checked by dependency rules.
+
 ## Forbidden Dependencies Rule
 
 !!! warning "Deprecated - Only available before v2.0.0"
@@ -42,7 +48,7 @@ In this case, all files that has the suffix `viewmodel.dart` should not depend o
     },
     ```
 
-The `Exclusive Dependencies Rule` specifies that some files should depend only on certain files. An import is allowed when it matches **any** of the listed patterns, and a file that imports nothing is also allowed. For example:
+The `Exclusive Dependencies Rule` specifies that some files should depend only on certain files. A dependency is allowed when it matches **any** of the listed patterns, and a file that declares no dependency is also allowed. For example:
 
 ```json
 // your-project-root/eagle_eye_config.json
@@ -92,4 +98,4 @@ In this case, the all utils should be free of any internal dependencies.
 
 ## Empty dependency lists
 
-An empty `forbiddenDependencies` or `exclusiveDependencies` list constrains nothing: EagleEye treats `[]` exactly like an omitted key, and an empty list never hides another constraint in the same rule. Run EagleEye with `--verbose` to see each ignored empty list. To forbid **every** import in a file, use `dependenciesAllowed: false` instead of an empty exclusive list.
+An empty `forbiddenDependencies` or `exclusiveDependencies` list constrains nothing: EagleEye treats `[]` exactly like an omitted key, and an empty list never hides another constraint in the same rule. Run EagleEye with `--verbose` to see each ignored empty list. To forbid **every** import or export in a file, use `dependenciesAllowed: false` instead of an empty exclusive list.

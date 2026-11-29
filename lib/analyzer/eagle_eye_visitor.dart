@@ -8,22 +8,28 @@ import 'package:eagle_eye/model/eagle_eye_config_item.dart';
 import 'package:eagle_eye/model/violation.dart';
 import 'package:eagle_eye/util/check_reporter.dart';
 
-/// A visitor that analyzes import directives to validate architectural rules
-/// defined in an [EagleEyeConfigItem].
+/// A visitor that analyzes import and export directives to validate
+/// architectural rules defined in an [EagleEyeConfigItem].
 ///
-/// The [EagleEyeVisitor] traverses the Dart AST and checks each import
-/// directive to ensure it follows the dependency rules specified in
-/// [configItem]. It only validates **internal imports**: `package:` URIs of
-/// the analyzed application and relative URIs that resolve into `lib/`, both
-/// resolved through [ImportUriResolver]. External imports are skipped.
+/// The [EagleEyeVisitor] traverses the Dart AST and checks each import and
+/// export directive to ensure it follows the dependency rules specified in
+/// [configItem]. It only validates **internal dependencies**: `package:` URIs
+/// of the analyzed application and relative URIs that resolve into `lib/`,
+/// both resolved through [ImportUriResolver]. External directives are skipped.
+///
+/// An export is a dependency: re-exporting a library is checked exactly like
+/// importing it. Every URI of a conditional directive is checked too, so a
+/// forbidden dependency cannot hide behind an `if (dart.library.io)`
+/// configuration. `part` and `part of` directives are not dependency
+/// directives and are intentionally out of scope.
 ///
 /// Depending on the configuration, it can:
-/// - Forbid any imports (`dependenciesAllowed: false`)
-/// - Disallow specific imports (`forbiddenDependencies`)
-/// - Restrict imports to specific modules only (`exclusiveDependencies`)
+/// - Forbid any dependencies (`dependenciesAllowed: false`)
+/// - Disallow specific dependencies (`forbiddenDependencies`)
+/// - Restrict dependencies to specific modules only (`exclusiveDependencies`)
 ///
 /// An empty dependency list constrains nothing and is treated exactly like an
-/// omitted key, so the import is allowed.
+/// omitted key, so the directive is allowed.
 ///
 /// Violations are reported via the [errorCallback].
 class EagleEyeVisitor extends RecursiveAstVisitor<void> {
@@ -39,13 +45,14 @@ class EagleEyeVisitor extends RecursiveAstVisitor<void> {
   /// Helper used for regex-based pattern matching.
   final RegexHelper regexHelper;
 
-  /// The name of the current application, used to identify internal imports.
+  /// The name of the current application, used to identify internal
+  /// dependencies.
   final String applicationName;
 
   /// The parsed compilation unit, used to resolve line/column numbers.
   final CompilationUnit unit;
 
-  /// Optional callback used to report each import and pattern checked.
+  /// Optional callback used to report each directive and pattern checked.
   final CheckReporter? onCheck;
 
   /// Creates a new [EagleEyeVisitor] with the given configuration,
@@ -67,56 +74,129 @@ class EagleEyeVisitor extends RecursiveAstVisitor<void> {
   @override
   void visitImportDirective(ImportDirective node) {
     super.visitImportDirective(node);
+    _checkDirective(node, DirectiveKind.import);
+  }
 
-    final importDirective = node.uri.stringValue;
+  @override
+  void visitExportDirective(ExportDirective node) {
+    super.visitExportDirective(node);
+    _checkDirective(node, DirectiveKind.export);
+  }
+
+  /// Checks the default URI of [node] and every URI declared by one of its
+  /// `if (condition)` configurations.
+  void _checkDirective(NamespaceDirective node, DirectiveKind kind) {
     final location = unit.lineInfo.getLocation(node.offset);
-    final lineNumber = location.lineNumber;
-    final columnNumber = location.columnNumber;
+    final checkedUris = <String>{};
 
-    if (importDirective == null) {
-      onCheck?.call('  skipping import without URI (line $lineNumber)');
+    _checkUri(
+      uri: node.uri,
+      kind: kind,
+      lineNumber: location.lineNumber,
+      columnNumber: location.columnNumber,
+      checkedUris: checkedUris,
+    );
+
+    for (final configuration in node.configurations) {
+      final configLocation = unit.lineInfo.getLocation(configuration.offset);
+      _checkUri(
+        uri: configuration.uri,
+        kind: kind,
+        lineNumber: configLocation.lineNumber,
+        columnNumber: configLocation.columnNumber,
+        condition: configuration.name.toSource(),
+        checkedUris: checkedUris,
+      );
+    }
+  }
+
+  /// Resolves [uri] and checks it against the configured dependency rules.
+  ///
+  /// [checkedUris] remembers the URIs already evaluated for the current
+  /// directive, so a URI repeated by several configurations is reported once.
+  void _checkUri({
+    required StringLiteral uri,
+    required DirectiveKind kind,
+    required int lineNumber,
+    required int columnNumber,
+    required Set<String> checkedUris,
+    String? condition,
+  }) {
+    final conditionalSuffix = condition == null
+        ? ''
+        : ' conditional on $condition';
+    final rawUri = uri.stringValue;
+
+    if (rawUri == null) {
+      onCheck?.call(
+        '  skipping ${kind.name} without URI$conditionalSuffix '
+        '(line $lineNumber)',
+      );
+      return;
+    }
+    if (!checkedUris.add(rawUri)) {
       return;
     }
 
-    final resolved = _resolver.resolve(
-      filePath: filePath,
-      uri: importDirective,
-    );
+    final resolved = _resolver.resolve(filePath: filePath, uri: rawUri);
     if (resolved == null) {
       onCheck?.call(
-        '  skipping external import "$importDirective" (line $lineNumber)',
+        '  skipping external ${kind.name} "$rawUri"$conditionalSuffix '
+        '(line $lineNumber)',
       );
       return;
     }
 
-    final resolvedSuffix = importDirective == resolved.packageUri
+    final resolvedSuffix = rawUri == resolved.packageUri
         ? ''
         : ' -> "${resolved.canonicalPath}"';
     onCheck?.call(
-      '  internal import "$importDirective"$resolvedSuffix '
+      '  internal ${kind.name} "$rawUri"$resolvedSuffix$conditionalSuffix '
       '(line $lineNumber)',
     );
 
+    _checkResolvedDependency(
+      rawUri: rawUri,
+      resolved: resolved,
+      kind: kind,
+      lineNumber: lineNumber,
+      columnNumber: columnNumber,
+    );
+  }
+
+  /// Evaluates the configured rule for a resolved internal dependency and
+  /// reports a [Violation] when it is broken.
+  void _checkResolvedDependency({
+    required String rawUri,
+    required ResolvedImport resolved,
+    required DirectiveKind kind,
+    required int lineNumber,
+    required int columnNumber,
+  }) {
     if (configItem.forbidsAllImports) {
       onCheck?.call('    dependenciesAllowed is false -> violation');
       errorCallback(
         Violation(
           ruleType: RuleType.noImportsAllowed,
+          directiveKind: kind,
           filePath: filePath,
           lineNumber: lineNumber,
           columnNumber: columnNumber,
-          importUri: importDirective,
+          importUri: rawUri,
           ruleName: configItem.name,
-          description: '$filePath should not contains any import.',
+          description: '$filePath should not contains any ${kind.name}.',
         ),
       );
-    } else if (configItem.hasForbiddenDependencies) {
+      return;
+    }
+
+    if (configItem.hasForbiddenDependencies) {
       onCheck?.call('    rule type: forbiddenDependencies');
       final checker = ForbiddenDependenciesRuleChecker(
         regexHelper,
         onCheck: onCheck,
       );
-      String? errorDescription = checker.check(
+      final errorDescription = checker.check(
         noDepsWithPatterns: configItem.forbiddenDependencies!,
         dependency: resolved.canonicalPath,
         packageUri: resolved.packageUri,
@@ -127,22 +207,26 @@ class EagleEyeVisitor extends RecursiveAstVisitor<void> {
         errorCallback(
           Violation(
             ruleType: RuleType.forbiddenDependency,
+            directiveKind: kind,
             filePath: filePath,
             lineNumber: lineNumber,
             columnNumber: columnNumber,
-            importUri: importDirective,
+            importUri: rawUri,
             ruleName: configItem.name,
             description: errorDescription,
           ),
         );
       }
-    } else if (configItem.hasExclusiveDependencies) {
+      return;
+    }
+
+    if (configItem.hasExclusiveDependencies) {
       onCheck?.call('    rule type: exclusiveDependencies');
       final checker = ExclusiveDependenciesRuleChecker(
         regexHelper,
         onCheck: onCheck,
       );
-      String? errorDescription = checker.check(
+      final errorDescription = checker.check(
         justWithPatterns: configItem.exclusiveDependencies!,
         dependency: resolved.canonicalPath,
         packageUri: resolved.packageUri,
@@ -153,17 +237,19 @@ class EagleEyeVisitor extends RecursiveAstVisitor<void> {
         errorCallback(
           Violation(
             ruleType: RuleType.exclusiveDependency,
+            directiveKind: kind,
             filePath: filePath,
             lineNumber: lineNumber,
             columnNumber: columnNumber,
-            importUri: importDirective,
+            importUri: rawUri,
             ruleName: configItem.name,
             description: errorDescription,
           ),
         );
       }
-    } else {
-      onCheck?.call('    no dependency constraint configured -> allowed');
+      return;
     }
+
+    onCheck?.call('    no dependency constraint configured -> allowed');
   }
 }

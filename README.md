@@ -20,6 +20,7 @@
 - Validate the configuration before analysis, rejecting malformed rules and
   files matched by more than one rule.
 - Detect forbidden dependencies based on configurable patterns.
+- Check `import` and `export` directives, including every conditional URI.
 - Lightweight CLI, easy to integrate into your project workflow.
 
 ---
@@ -79,7 +80,7 @@ dart run eagle_eye:main
 
 ### Verbose mode
 
-Pass `--verbose` (or `-v`) to print every configuration, file, import, and
+Pass `--verbose` (or `-v`) to print every configuration, file, directive, and
 pattern check performed by Eagle Eye:
 
 ```sh

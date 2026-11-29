@@ -32,9 +32,9 @@ Create this file at the **project root** (same directory as `pubspec.yaml`). It 
 | Key | Type | Effect |
 |---|---|---|
 | `filePattern` | string | Wildcard pattern matching file paths. `*` becomes `.*` regex. |
-| `dependenciesAllowed` | boolean | If `false`, matched files must have **zero** internal imports. |
-| `forbiddenDependencies` | string[] | Matched files **must not** import anything matching these patterns. |
-| `exclusiveDependencies` | string[] | Matched files can **only** import things matching **any** of these patterns (or nothing at all). |
+| `dependenciesAllowed` | boolean | If `false`, matched files must have **zero** internal imports or exports. |
+| `forbiddenDependencies` | string[] | Matched files **must not** import or export anything matching these patterns. |
+| `exclusiveDependencies` | string[] | Matched files can **only** import or export things matching **any** of these patterns (or declare no dependency at all). |
 | `name` | string | Optional human-readable name (shown in violation output). |
 
 ### Architecture-specific templates
@@ -121,10 +121,13 @@ If the architecture is unclear or doesn't match a specific pattern, use this con
 - Start with a small set of rules (2-4). You can add more as your architecture stabilizes.
 - `filePattern` matches against the full file path relative to `lib/`. Use `*` as a wildcard.
 - Paths are normalized to forward slashes before matching, so a pattern written with `/` also matches files on Windows. **Patterns must use `/` too**: EagleEye rejects a `filePattern` containing a backslash, because such a pattern would silently match no files.
-- Each file must match **at most one** rule. EagleEye validates the configuration before analyzing imports and exits with code 1 when a file matches more than one rule.
-- Only **internal imports** are checked: `package:<app>/...` imports and relative imports that resolve into `lib/`. Imports from other packages and `dart:` URIs are ignored.
-- Dependency patterns are matched against the canonical `lib/...` path and its `package:<app>/...` form, so `data/*`, `lib/data/*` and `package:shop/data/*` all match the same import, whether it is written as a relative or a package import.
-- An empty dependency list (`forbiddenDependencies: []` or `exclusiveDependencies: []`) constrains nothing: it behaves exactly like omitting the key. Remove the key, or use `dependenciesAllowed: false` to forbid every import. Run with `--verbose` to see each ignored empty list.
+- Each file must match **at most one** rule. EagleEye validates the configuration before analyzing directives and exits with code 1 when a file matches more than one rule.
+- Only **internal dependencies** are checked: `package:<app>/...` URIs and relative URIs that resolve into `lib/`. Imports and exports from other packages and `dart:` URIs are ignored.
+- **Exports count as dependencies.** `export 'package:<app>/data/repo.dart';` is checked exactly like the equivalent import, because anyone importing the barrel receives that dependency. Violations are rendered with the `export` keyword.
+- **Every URI of a conditional directive is checked.** In `import 'stub.dart' if (dart.library.io) 'package:<app>/data/repo.dart';`, both `stub.dart` and the configured URI are evaluated, even though only one of them is loaded at run time. The same applies to `export` directives.
+- **`part` and `part of` are out of scope.** They are not dependency directives and are not checked by any rule.
+- Dependency patterns are matched against the canonical `lib/...` path and its `package:<app>/...` form, so `data/*`, `lib/data/*` and `package:shop/data/*` all match the same dependency, whether it is written as a relative or a package URI.
+- An empty dependency list (`forbiddenDependencies: []` or `exclusiveDependencies: []`) constrains nothing: it behaves exactly like omitting the key. Remove the key, or use `dependenciesAllowed: false` to forbid every import and export. Run with `--verbose` to see each ignored empty list.
 - Each rule object must have **at most one** non-empty constraint of: `dependenciesAllowed: false`, `forbiddenDependencies`, or `exclusiveDependencies`. EagleEye also rejects empty or invalid `filePattern` values and invalid dependency patterns.
 
 ---
@@ -197,7 +200,7 @@ dart run eagle_eye:main
 - **Exit code 0** with a success message: setup is correct.
 - **Exit code 1** with violations listed: the rules are working — review the violations to confirm they are real issues or adjust your config.
 
-To see every configuration, file, import, and pattern check performed, run:
+To see every configuration, file, directive, and pattern check performed, run:
 
 ```bash
 dart run eagle_eye:main --verbose

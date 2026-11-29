@@ -397,5 +397,267 @@ void main() {
         ),
       );
     });
+
+    test('reports a forbidden export', () {
+      final messages = <String>[];
+      final violations = analyze(
+        source: "export 'package:my_app/data/repo.dart';\n",
+        configItem: EagleEyeConfigItem(
+          filePattern: 'lib/domain/*',
+          forbiddenDependencies: ['data/*'],
+          name: 'domain-no-data',
+        ),
+        messages: messages,
+        filePath: 'lib/domain/index.dart',
+      );
+
+      expect(violations, hasLength(1));
+      final violation = violations.single;
+      expect(violation.ruleType, RuleType.forbiddenDependency);
+      expect(violation.directiveKind, DirectiveKind.export);
+      expect(violation.importUri, 'package:my_app/data/repo.dart');
+      expect(violation.lineNumber, 1);
+      expect(
+        messages,
+        contains(
+          '  internal export "package:my_app/data/repo.dart" (line 1)',
+        ),
+      );
+    });
+
+    test('keeps allowed and external exports unchecked', () {
+      final messages = <String>[];
+      final violations = analyze(
+        source: "export 'package:my_app/data/repo.dart';\n"
+            "export 'package:flutter/material.dart';\n",
+        configItem: EagleEyeConfigItem(
+          filePattern: 'lib/domain/*',
+          exclusiveDependencies: ['package:my_app/data/*'],
+          name: 'domain-only-data',
+        ),
+        messages: messages,
+        filePath: 'lib/domain/index.dart',
+      );
+
+      expect(violations, isEmpty);
+      expect(
+        messages,
+        contains('    allowed pattern "package:my_app/data/*": match -> allowed'),
+      );
+      expect(
+        messages,
+        contains(
+          '  skipping external export "package:flutter/material.dart" '
+          '(line 2)',
+        ),
+      );
+    });
+
+    test('reports an export when no dependency is allowed', () {
+      final messages = <String>[];
+      final violations = analyze(
+        source: "export 'package:my_app/data/repo.dart';\n",
+        configItem: EagleEyeConfigItem(
+          filePattern: 'lib/domain/*',
+          dependenciesAllowed: false,
+          name: 'domain-no-imports',
+        ),
+        messages: messages,
+        filePath: 'lib/domain/index.dart',
+      );
+
+      expect(violations, hasLength(1));
+      expect(violations.single.ruleType, RuleType.noImportsAllowed);
+      expect(violations.single.directiveKind, DirectiveKind.export);
+      expect(
+        violations.single.description,
+        'lib/domain/index.dart should not contains any export.',
+      );
+    });
+
+    test('checks the configured URI of a conditional import', () {
+      final messages = <String>[];
+      final violations = analyze(
+        source: "import 'stub.dart' if (dart.library.io) "
+            "'package:my_app/data/repo.dart';\n",
+        configItem: EagleEyeConfigItem(
+          filePattern: 'lib/domain/*',
+          forbiddenDependencies: ['data/*'],
+          name: 'domain-no-data',
+        ),
+        messages: messages,
+        filePath: 'lib/domain/use_case.dart',
+      );
+
+      expect(violations, hasLength(1));
+      expect(violations.single.ruleType, RuleType.forbiddenDependency);
+      expect(violations.single.directiveKind, DirectiveKind.import);
+      expect(
+        violations.single.importUri,
+        'package:my_app/data/repo.dart',
+      );
+      expect(
+        messages,
+        contains(
+          '  internal import "package:my_app/data/repo.dart" '
+          'conditional on dart.library.io (line 1)',
+        ),
+      );
+      expect(
+        messages,
+        contains(
+          '  internal import "stub.dart" -> "lib/domain/stub.dart" (line 1)',
+        ),
+      );
+    });
+
+    test('checks every configuration URI of a conditional import', () {
+      final messages = <String>[];
+      final violations = analyze(
+        source: "import 'local.dart'\n"
+            "    if (dart.library.io) 'package:my_app/data/io.dart'\n"
+            "    if (dart.library.html) 'package:my_app/data/web.dart';\n",
+        configItem: EagleEyeConfigItem(
+          filePattern: 'lib/domain/*',
+          forbiddenDependencies: ['data/*'],
+          name: 'domain-no-data',
+        ),
+        messages: messages,
+        filePath: 'lib/domain/use_case.dart',
+      );
+
+      expect(violations, hasLength(2));
+      expect(
+        violations.map((violation) => violation.importUri),
+        [
+          'package:my_app/data/io.dart',
+          'package:my_app/data/web.dart',
+        ],
+      );
+      expect(
+        violations.map((violation) => violation.lineNumber),
+        [2, 3],
+      );
+      expect(
+        messages,
+        contains(
+          '  internal import "package:my_app/data/web.dart" '
+          'conditional on dart.library.html (line 3)',
+        ),
+      );
+    });
+
+    test('reports the default URI and a configuration URI separately', () {
+      final messages = <String>[];
+      final violations = analyze(
+        source: "import 'package:my_app/data/repo.dart' "
+            "if (dart.library.io) 'package:my_app/data/other.dart';\n",
+        configItem: EagleEyeConfigItem(
+          filePattern: 'lib/domain/*',
+          forbiddenDependencies: ['data/*'],
+          name: 'domain-no-data',
+        ),
+        messages: messages,
+        filePath: 'lib/domain/use_case.dart',
+      );
+
+      expect(
+        violations.map((violation) => violation.importUri),
+        [
+          'package:my_app/data/repo.dart',
+          'package:my_app/data/other.dart',
+        ],
+      );
+    });
+
+    test('resolves a relative configuration URI before matching', () {
+      final messages = <String>[];
+      final violations = analyze(
+        source: "import 'local.dart' "
+            "if (dart.library.io) '../data/repo.dart';\n",
+        configItem: EagleEyeConfigItem(
+          filePattern: 'lib/domain/*',
+          forbiddenDependencies: ['lib/data/*'],
+          name: 'domain-no-data',
+        ),
+        messages: messages,
+        filePath: 'lib/domain/use_case.dart',
+      );
+
+      expect(violations, hasLength(1));
+      expect(violations.single.importUri, '../data/repo.dart');
+      expect(
+        violations.single.description,
+        'lib/domain/use_case.dart should not depends on lib/data/repo.dart',
+      );
+    });
+
+    test('skips an external configuration URI', () {
+      final messages = <String>[];
+      final violations = analyze(
+        source: "import 'local.dart' "
+            "if (dart.library.io) 'package:flutter/material.dart';\n",
+        configItem: EagleEyeConfigItem(
+          filePattern: 'lib/domain/*',
+          forbiddenDependencies: ['data/*'],
+          name: 'domain-no-data',
+        ),
+        messages: messages,
+        filePath: 'lib/domain/use_case.dart',
+      );
+
+      expect(violations, isEmpty);
+      expect(
+        messages,
+        contains(
+          '  skipping external import "package:flutter/material.dart" '
+          'conditional on dart.library.io (line 1)',
+        ),
+      );
+    });
+
+    test('checks the configured URI of a conditional export', () {
+      final messages = <String>[];
+      final violations = analyze(
+        source: "export 'local.dart' "
+            "if (dart.library.io) 'package:my_app/data/repo.dart';\n",
+        configItem: EagleEyeConfigItem(
+          filePattern: 'lib/domain/*',
+          forbiddenDependencies: ['data/*'],
+          name: 'domain-no-data',
+        ),
+        messages: messages,
+        filePath: 'lib/domain/index.dart',
+      );
+
+      expect(violations, hasLength(1));
+      expect(violations.single.directiveKind, DirectiveKind.export);
+      expect(violations.single.importUri, 'package:my_app/data/repo.dart');
+      expect(
+        messages,
+        contains(
+          '  internal export "package:my_app/data/repo.dart" '
+          'conditional on dart.library.io (line 1)',
+        ),
+      );
+    });
+
+    test('reports a URI repeated by a configuration once', () {
+      final messages = <String>[];
+      final violations = analyze(
+        source: "import 'package:my_app/data/repo.dart' "
+            "if (dart.library.io) 'package:my_app/data/repo.dart';\n",
+        configItem: EagleEyeConfigItem(
+          filePattern: 'lib/domain/*',
+          forbiddenDependencies: ['data/*'],
+          name: 'domain-no-data',
+        ),
+        messages: messages,
+        filePath: 'lib/domain/use_case.dart',
+      );
+
+      expect(violations, hasLength(1));
+      expect(violations.single.importUri, 'package:my_app/data/repo.dart');
+    });
   });
 }
