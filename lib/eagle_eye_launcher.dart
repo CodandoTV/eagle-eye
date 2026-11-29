@@ -114,7 +114,7 @@ class EagleEyeLauncher {
             'Skipping ${e.path}: ${e.reason}. '
             'EagleEye could not analyze this file.',
           );
-          onCheck?.call('  skipped: ${e.message}');
+          onCheck?.call('  skipped: ${e.reason}');
           continue;
         }
 
@@ -196,11 +196,13 @@ class EagleEyeLauncher {
     final firstLocation = source.unit.lineInfo.getLocation(
       diagnostics.first.offset,
     );
+    final verboseHint = onCheck == null
+        ? '; run with --verbose for details'
+        : '';
     LoggerHelper.printWarning(
       '$path has ${diagnostics.length} syntax error(s). '
       'EagleEye analyzed the imports it could parse. '
-      'First error at line ${firstLocation.lineNumber}; '
-      'run with --verbose for details.',
+      'First error at line ${firstLocation.lineNumber}$verboseHint.',
     );
 
     if (onCheck == null) {

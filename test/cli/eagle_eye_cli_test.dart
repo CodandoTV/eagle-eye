@@ -100,6 +100,7 @@ void main() {
     final stdout = result.stdout as String;
     expect(stdout, contains('syntax error(s)'));
     expect(stdout, contains('syntax error at'));
+    expect(stdout, isNot(contains('run with --verbose for details')));
     expect(stdout, contains('Verification finished'));
     expect(stdout, isNot(contains('Unhandled exception')));
     expect(result.stderr as String, isNot(contains('Unhandled exception')));
@@ -142,12 +143,14 @@ void main() {
         return;
       }
 
-      final result = await runCli();
+      final result = await runCli(args: ['--verbose']);
 
       expect(result.exitCode, 1);
       final stdout = result.stdout as String;
       expect(stdout, contains('Skipping lib/model/blocked.dart'));
       expect(stdout, contains('lib/model/violating.dart'));
+      expect(stdout, contains('skipped: '));
+      expect(stdout, isNot(contains('skipped: ❌')));
       expect(stdout, isNot(contains('Unhandled exception')));
       expect(result.stderr as String, isNot(contains('Unhandled exception')));
     },
