@@ -183,4 +183,32 @@ void main() {
     },
     skip: Platform.isWindows ? 'chmod is not available on Windows' : false,
   );
+
+  test(
+    'reports an unexpected I/O failure with a stack trace when verbose',
+    () async {
+      writePubspec();
+      writeConfig();
+      writeFixtureFile('lib/model/a.dart', 'class A {}\n');
+      final blocked = Directory(p.join(fixture.path, 'lib', 'blocked'))
+        ..createSync();
+      File(p.join(blocked.path, 'hidden.dart')).writeAsStringSync('');
+      final chmod = Process.runSync('chmod', ['000', blocked.path]);
+      addTearDown(() => Process.runSync('chmod', ['755', blocked.path]));
+      expect(chmod.exitCode, 0, reason: 'chmod must block reads');
+      if (canRead(blocked.path)) {
+        markTestSkipped('this process ignores file permissions');
+        return;
+      }
+
+      final result = await runCli(args: ['--verbose']);
+
+      expect(result.exitCode, 1);
+      final stdout = result.stdout as String;
+      expect(stdout, contains('EagleEye could not finish the analysis'));
+      expect(stdout, contains('#0'));
+      expect(result.stderr as String, isNot(contains('Unhandled exception')));
+    },
+    skip: Platform.isWindows ? 'chmod is not available on Windows' : false,
+  );
 }
