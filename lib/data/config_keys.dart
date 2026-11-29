@@ -25,10 +25,10 @@ class ConfigKeys {
     nameEagleItemKey,
   ];
 
-  /// Deprecated version 1 keys mapped to the value that replaces them.
+  /// Deprecated version 1 keys mapped to the snippet that replaces them.
   static const deprecatedItemKeys = <String, String>{
-    'doNotWithPatterns': forbiddenDependenciesEagleItemKey,
-    'justWithPatterns': exclusiveDependenciesEagleItemKey,
-    'noDependsEnabled': 'dependenciesAllowed: false',
+    'doNotWithPatterns': 'use "forbiddenDependencies"',
+    'justWithPatterns': 'use "exclusiveDependencies"',
+    'noDependsEnabled': 'set "dependenciesAllowed": false',
   };
 }

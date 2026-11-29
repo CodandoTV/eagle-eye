@@ -147,13 +147,36 @@ void main() {
                 (e) => e.message,
                 'message',
                 allOf(
-                  contains('"doNotWithPatterns" is no longer supported'),
                   contains(
-                    'Use "forbiddenDependencies" instead of '
-                    '"doNotWithPatterns".',
+                    '"doNotWithPatterns" is no longer supported — '
+                    'use "forbiddenDependencies"',
                   ),
+                  isNot(contains('Use "forbiddenDependencies" instead of')),
                 ),
+              )
+              .having(
+                (e) => 'doNotWithPatterns'.allMatches(e.message).length,
+                'occurrences',
+                2,
               ),
+        ),
+      );
+    });
+
+    test('renders noDependsEnabled as a setting, not a key', () {
+      expect(
+        () => converter.convert(
+          '[{"filePattern": "*", "noDependsEnabled": true}]',
+        ),
+        throwsA(
+          isA<InvalidJsonKeyException>().having(
+            (e) => e.message,
+            'message',
+            allOf(
+              contains('set "dependenciesAllowed": false'),
+              isNot(contains('Use "dependenciesAllowed: false"')),
+            ),
+          ),
         ),
       );
     });

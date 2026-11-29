@@ -14,11 +14,10 @@ void main() {
       expect(
         exception.message,
         allOf(
-          contains('"oldKey" is no longer supported'),
-          contains('• oldKey'),
-          contains('• otherOld'),
+          contains('"oldKey" is no longer supported — newKey'),
           contains('oldKey    →  newKey'),
           contains('otherOld  →  otherNew'),
+          isNot(contains('•')),
         ),
       );
       expect(
@@ -41,10 +40,9 @@ void main() {
       expect(
         exception.message,
         allOf(
-          contains('• one'),
-          contains('• second'),
           contains('one     →  first'),
           contains('second  →  second'),
+          contains('discontinued'),
         ),
       );
     });
