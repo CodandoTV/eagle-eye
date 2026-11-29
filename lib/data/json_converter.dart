@@ -8,6 +8,7 @@ import 'package:eagle_eye/model/eagle_eye_config_item.dart';
 import 'package:eagle_eye/model/exceptions/invalid_config_exception.dart';
 import 'package:eagle_eye/model/exceptions/invalid_json_key_exception.dart';
 import 'package:eagle_eye/model/exceptions/unknown_json_key_exception.dart';
+import 'package:eagle_eye/util/rule_label.dart';
 
 /// A utility class that converts JSON configuration data
 /// into [EagleEyeConfig] and [EagleEyeConfigItem] objects.
@@ -57,14 +58,6 @@ class JsonConverter {
     }
   }
 
-  String _ruleLabel(int index, Map<String, dynamic> json) {
-    final name = json[ConfigKeys.nameEagleItemKey];
-    if (name is String && name.trim().isNotEmpty) {
-      return 'Rule #${index + 1} ("$name")';
-    }
-    return 'Rule #${index + 1}';
-  }
-
   /// Converts a JSON string ([jsonText]) into an [EagleEyeConfig] object.
   ///
   /// The JSON is expected to be an array of configuration items.
@@ -95,7 +88,11 @@ class JsonConverter {
         );
       }
 
-      _checkKeys(jsonDataItem, ruleLabel: _ruleLabel(index, jsonDataItem));
+      final rawName = jsonDataItem[ConfigKeys.nameEagleItemKey];
+      _checkKeys(
+        jsonDataItem,
+        ruleLabel: formatRuleLabel(index, rawName is String ? rawName : null),
+      );
 
       try {
         EagleEyeConfigItem configItem = _mapper.map(jsonDataItem);

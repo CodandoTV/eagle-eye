@@ -158,6 +158,23 @@ void main() {
       );
     });
 
+    test('labels a whitespace-only name as unnamed', () {
+      expect(
+        () => converter.convert(
+          '[{"filePattern": "*", "name": "   ", "doNotWithPatterns": ["*"]}]',
+        ),
+        throwsA(
+          isA<InvalidJsonKeyException>()
+              .having((e) => e.ruleLabel, 'ruleLabel', 'Rule #1')
+              .having(
+                (e) => e.message,
+                'message',
+                contains('Rule #1: "doNotWithPatterns"'),
+              ),
+        ),
+      );
+    });
+
     test('suggests a valid key for a typo with rule context', () {
       expect(
         () => converter.convert(

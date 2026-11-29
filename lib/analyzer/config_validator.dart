@@ -3,6 +3,7 @@ import 'package:eagle_eye/model/eagle_eye_config.dart';
 import 'package:eagle_eye/model/eagle_eye_config_item.dart';
 import 'package:eagle_eye/model/exceptions/invalid_config_exception.dart';
 import 'package:eagle_eye/util/check_reporter.dart';
+import 'package:eagle_eye/util/rule_label.dart';
 
 /// Validates an [EagleEyeConfig] before the analysis starts.
 ///
@@ -55,7 +56,7 @@ class EagleEyeConfigValidator {
 
     for (var index = 0; index < config.items.length; index++) {
       final item = config.items[index];
-      final label = _ruleLabel(index, item);
+      final label = formatRuleLabel(index, item.name);
 
       _validateFilePattern(problems, label, item.filePattern);
       _validateDependencies(
@@ -170,7 +171,9 @@ class EagleEyeConfigValidator {
       buffer.writeln('\n$filePath');
       for (final index in conflicts[filePath]!) {
         final item = config.items[index];
-        buffer.writeln('  • ${_ruleLabel(index, item)}: ${item.filePattern}');
+        buffer.writeln(
+          '  • ${formatRuleLabel(index, item.name)}: ${item.filePattern}',
+        );
       }
     }
 
@@ -178,14 +181,6 @@ class EagleEyeConfigValidator {
       '\nUpdate the "filePattern" values so each file matches only one rule.',
     );
     return buffer.toString();
-  }
-
-  String _ruleLabel(int index, EagleEyeConfigItem item) {
-    final name = item.name;
-    if (name == null || name.isEmpty) {
-      return 'Rule #${index + 1}';
-    }
-    return 'Rule #${index + 1} ("$name")';
   }
 
   bool _isValidPattern(String pattern) {
