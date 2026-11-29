@@ -3,7 +3,9 @@ import 'package:eagle_eye/model/exceptions/application_name_not_found_exception.
 import 'package:eagle_eye/model/exceptions/config_file_not_found_exception.dart';
 import 'package:eagle_eye/model/exceptions/empty_dart_file_list_exception.dart';
 import 'package:eagle_eye/model/exceptions/invalid_file_selection_exception.dart';
+import 'package:eagle_eye/model/exceptions/invalid_pubspec_exception.dart';
 import 'package:eagle_eye/model/exceptions/library_folder_not_found_exception.dart';
+import 'package:eagle_eye/model/exceptions/unreadable_file_exception.dart';
 import 'package:path/path.dart' as p;
 import 'package:yaml/yaml.dart';
 
@@ -26,8 +28,14 @@ class FileHelper {
     if (!file.existsSync()) {
       throw ConfigFileNotFoundException(configFile);
     }
-    final textContent = await file.readAsString();
-    return textContent;
+    try {
+      return await file.readAsString();
+    } on FileSystemException catch (e) {
+      throw UnreadableFileException(
+        configFile,
+        e.osError?.message ?? e.message,
+      );
+    }
   }
 
   /// Ensures the specified [libsFolderName] directory exists and returns it.
@@ -173,16 +181,31 @@ class FileHelper {
   /// contain a YAML map, has no `name` key, or the value is not a non-blank
   /// string.
   ///
-  /// Throws a [YamlException] when the file is not valid YAML. [pubspecPath]
-  /// defaults to the `pubspec.yaml` in the current directory.
+  /// Throws an [InvalidPubspecException] when the file is not valid YAML.
+  /// Throws an [UnreadableFileException] when the file cannot be read.
+  /// [pubspecPath] defaults to the `pubspec.yaml` in the current directory.
   String getApplicationName({String pubspecPath = 'pubspec.yaml'}) {
     final pubspecFile = File(pubspecPath);
     if (!pubspecFile.existsSync()) {
       throw ApplicationNameNotFoundException();
     }
 
-    final content = pubspecFile.readAsStringSync();
-    final yaml = loadYaml(content);
+    final String content;
+    try {
+      content = pubspecFile.readAsStringSync();
+    } on FileSystemException catch (e) {
+      throw UnreadableFileException(
+        pubspecPath,
+        e.osError?.message ?? e.message,
+      );
+    }
+
+    final dynamic yaml;
+    try {
+      yaml = loadYaml(content);
+    } on YamlException catch (e) {
+      throw InvalidPubspecException(pubspecPath, _yamlErrorDetails(e));
+    }
 
     if (yaml is! YamlMap) {
       throw ApplicationNameNotFoundException();
@@ -194,5 +217,16 @@ class FileHelper {
     }
 
     return name.trim();
+  }
+
+  /// Describes a [YamlException] with its source location when available.
+  String _yamlErrorDetails(YamlException exception) {
+    final span = exception.span;
+    if (span == null) {
+      return exception.message;
+    }
+    final line = span.start.line + 1;
+    final column = span.start.column + 1;
+    return 'Error on line $line, column $column: ${exception.message}';
   }
 }

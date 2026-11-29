@@ -46,9 +46,9 @@ void main() {
         "import 'package:eagle_eye/service_locator.dart';",
       );
 
-      final unit = locator.dartSourceLoader.load(file.path);
+      final source = locator.dartSourceLoader.load(file.path);
 
-      expect(unit.directives, hasLength(1));
+      expect(source.unit.directives, hasLength(1));
     });
   });
 }
