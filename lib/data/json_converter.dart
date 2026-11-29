@@ -46,14 +46,38 @@ class JsonConverter {
         );
       }
       if (!ConfigKeys.validItemKeys.contains(key)) {
+        // A near miss of a valid key keeps the "Did you mean" suggestion;
+        // a near miss of a version 1 key points at its replacement.
+        final validSuggestion = ConfigKeySuggester.suggest(
+          unknownKey: key,
+          candidates: ConfigKeys.validItemKeys,
+        );
+        if (validSuggestion != null) {
+          throw UnknownJsonKeyException(
+            ruleLabel: ruleLabel,
+            unknownKey: key,
+            validKeys: ConfigKeys.validItemKeys,
+            suggestion: validSuggestion,
+          );
+        }
+        final deprecatedSuggestion = ConfigKeySuggester.suggest(
+          unknownKey: key,
+          candidates: ConfigKeys.deprecatedItemKeys.keys.toList(),
+        );
+        if (deprecatedSuggestion != null) {
+          throw InvalidJsonKeyException(
+            ruleLabel: ruleLabel,
+            deprecatedKey: deprecatedSuggestion,
+            replacement:
+                ConfigKeys.deprecatedItemKeys[deprecatedSuggestion],
+            unknownKey: key,
+            deprecatedKeys: ConfigKeys.deprecatedItemKeys,
+          );
+        }
         throw UnknownJsonKeyException(
           ruleLabel: ruleLabel,
           unknownKey: key,
           validKeys: ConfigKeys.validItemKeys,
-          suggestion: ConfigKeySuggester.suggest(
-            unknownKey: key,
-            candidates: ConfigKeys.validItemKeys,
-          ),
         );
       }
     }

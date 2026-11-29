@@ -198,6 +198,37 @@ void main() {
       );
     });
 
+    test('points a near miss of a deprecated key at its replacement', () {
+      expect(
+        () => converter.convert(
+          '[{"filePattern": "*", "name": "screen",'
+          ' "doNotWithPattern": ["*"]}]',
+        ),
+        throwsA(
+          isA<InvalidJsonKeyException>()
+              .having(
+                (e) => e.unknownKey,
+                'unknownKey',
+                'doNotWithPattern',
+              )
+              .having(
+                (e) => e.deprecatedKey,
+                'deprecatedKey',
+                'doNotWithPatterns',
+              )
+              .having(
+                (e) => e.message,
+                'message',
+                allOf(
+                  contains('"doNotWithPattern" is not a valid key'),
+                  contains('Did you mean "doNotWithPatterns"?'),
+                  contains('use "forbiddenDependencies"'),
+                ),
+              ),
+        ),
+      );
+    });
+
     test('suggests a valid key for a typo with rule context', () {
       expect(
         () => converter.convert(

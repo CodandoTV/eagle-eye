@@ -15,6 +15,11 @@ class InvalidJsonKeyException extends EagleEyeException {
   /// `use "forbiddenDependencies"`.
   final String? replacement;
 
+  /// The key present in the configuration that is a near miss of
+  /// [deprecatedKey], when the error was triggered by a typo of a version 1
+  /// key rather than by an exact match.
+  final String? unknownKey;
+
   /// Deprecated keys mapped to the snippet that replaces each one.
   ///
   /// The discontinued-key list and the migration table in [message] are
@@ -26,12 +31,13 @@ class InvalidJsonKeyException extends EagleEyeException {
   /// Creates an [InvalidJsonKeyException].
   ///
   /// Every parameter is optional so existing zero-argument callers keep
-  /// working; [ruleLabel], [deprecatedKey], [replacement], and
+  /// working; [ruleLabel], [deprecatedKey], [replacement], [unknownKey], and
   /// [deprecatedKeys] add context to the migration message.
   InvalidJsonKeyException({
     this.ruleLabel,
     this.deprecatedKey,
     this.replacement,
+    this.unknownKey,
     this.deprecatedKeys = const {},
   }) {
     final buffer = StringBuffer(
@@ -39,12 +45,16 @@ class InvalidJsonKeyException extends EagleEyeException {
     );
     if (ruleLabel != null) {
       buffer.write('\n\n$ruleLabel:');
-      if (deprecatedKey != null) {
-        buffer
-          ..write(' "$deprecatedKey" is no longer supported')
-          ..write(
-            replacement == null ? '.' : ' — $replacement.',
-          );
+      final isTypo = unknownKey != null && unknownKey != deprecatedKey;
+      if (isTypo) {
+        buffer.write(' "$unknownKey" is not a valid key.');
+        if (deprecatedKey != null) {
+          buffer.write('\nDid you mean "$deprecatedKey"?');
+          _writeReplacement(buffer);
+        }
+      } else if (deprecatedKey != null) {
+        buffer.write(' "$deprecatedKey" is no longer supported');
+        _writeReplacement(buffer);
       }
     }
     if (deprecatedKeys.isNotEmpty) {
@@ -65,5 +75,9 @@ class InvalidJsonKeyException extends EagleEyeException {
       buffer.write('\n');
     }
     super.message = buffer.toString();
+  }
+
+  void _writeReplacement(StringBuffer buffer) {
+    buffer.write(replacement == null ? '.' : ' — $replacement.');
   }
 }

@@ -47,6 +47,27 @@ void main() {
       );
     });
 
+    test('explains a near miss of a deprecated key', () {
+      final exception = InvalidJsonKeyException(
+        ruleLabel: 'Rule #2 ("screen")',
+        unknownKey: 'doNotWithPattern',
+        deprecatedKey: 'doNotWithPatterns',
+        replacement: 'use "forbiddenDependencies"',
+        deprecatedKeys: const {
+          'doNotWithPatterns': 'use "forbiddenDependencies"',
+        },
+      );
+
+      expect(
+        exception.message,
+        allOf(
+          contains('"doNotWithPattern" is not a valid key'),
+          contains('Did you mean "doNotWithPatterns"?'),
+          contains('use "forbiddenDependencies"'),
+        ),
+      );
+    });
+
     test('omits the table when no catalogue is supplied', () {
       final exception = InvalidJsonKeyException();
 
