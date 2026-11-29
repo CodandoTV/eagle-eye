@@ -4,6 +4,8 @@ import 'dart:isolate';
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 
+import '../support/file_permissions.dart';
+
 void main() {
   late Directory repositoryRoot;
   late Directory fixture;
@@ -132,8 +134,13 @@ void main() {
       final blocked = File(
         p.join(fixture.path, 'lib', 'model', 'blocked.dart'),
       )..writeAsStringSync("import 'package:fixture_app/data/x.dart';\n");
-      Process.runSync('chmod', ['000', blocked.path]);
+      final chmod = Process.runSync('chmod', ['000', blocked.path]);
       addTearDown(() => Process.runSync('chmod', ['644', blocked.path]));
+      expect(chmod.exitCode, 0, reason: 'chmod must block reads');
+      if (canRead(blocked.path)) {
+        markTestSkipped('this process ignores file permissions');
+        return;
+      }
 
       final result = await runCli();
 
@@ -156,8 +163,13 @@ void main() {
       final blocked = Directory(p.join(fixture.path, 'lib', 'blocked'))
         ..createSync();
       File(p.join(blocked.path, 'hidden.dart')).writeAsStringSync('');
-      Process.runSync('chmod', ['000', blocked.path]);
+      final chmod = Process.runSync('chmod', ['000', blocked.path]);
       addTearDown(() => Process.runSync('chmod', ['755', blocked.path]));
+      expect(chmod.exitCode, 0, reason: 'chmod must block reads');
+      if (canRead(blocked.path)) {
+        markTestSkipped('this process ignores file permissions');
+        return;
+      }
 
       final result = await runCli();
 

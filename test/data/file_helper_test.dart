@@ -10,6 +10,8 @@ import 'package:eagle_eye/model/exceptions/invalid_pubspec_exception.dart';
 import 'package:eagle_eye/model/exceptions/unreadable_file_exception.dart';
 import 'package:test/test.dart';
 
+import '../support/file_permissions.dart';
+
 void main() {
   group('FileHelper.toCanonicalPath', () {
     late FileHelper fileHelper;
@@ -422,8 +424,13 @@ void main() {
       'reports an unreadable pubspec as an unreadable file',
       () {
         final path = writePubspec('name: my_app\n');
-        Process.runSync('chmod', ['000', path]);
+        final chmod = Process.runSync('chmod', ['000', path]);
         addTearDown(() => Process.runSync('chmod', ['644', path]));
+        expect(chmod.exitCode, 0, reason: 'chmod must block reads');
+        if (canRead(path)) {
+          markTestSkipped('this process ignores file permissions');
+          return;
+        }
 
         expect(
           () => fileHelper.getApplicationName(pubspecPath: path),
@@ -468,8 +475,13 @@ void main() {
       () async {
         final path = '${directory.path}/eagle_eye_config.json';
         File(path).writeAsStringSync('[]');
-        Process.runSync('chmod', ['000', path]);
+        final chmod = Process.runSync('chmod', ['000', path]);
         addTearDown(() => Process.runSync('chmod', ['644', path]));
+        expect(chmod.exitCode, 0, reason: 'chmod must block reads');
+        if (canRead(path)) {
+          markTestSkipped('this process ignores file permissions');
+          return;
+        }
 
         await expectLater(
           fileHelper.getAndCheckIfConfigFileExists(path),

@@ -4,6 +4,8 @@ import 'package:eagle_eye/data/dart_source_loader.dart';
 import 'package:eagle_eye/model/exceptions/unreadable_file_exception.dart';
 import 'package:test/test.dart';
 
+import '../support/file_permissions.dart';
+
 void main() {
   group('DartSourceLoader', () {
     late DartSourceLoader loader;
@@ -88,8 +90,13 @@ void main() {
           'unreadable.dart',
           "import 'package:app/data/x.dart';",
         );
-        Process.runSync('chmod', ['000', path]);
+        final chmod = Process.runSync('chmod', ['000', path]);
         addTearDown(() => Process.runSync('chmod', ['644', path]));
+        expect(chmod.exitCode, 0, reason: 'chmod must block reads');
+        if (canRead(path)) {
+          markTestSkipped('this process ignores file permissions');
+          return;
+        }
 
         expect(
           () => loader.load(path),
