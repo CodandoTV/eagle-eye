@@ -135,6 +135,52 @@ void main() {
       );
     });
 
+    test('renders an export violation with the export keyword', () {
+      final violations = [
+        const Violation(
+          ruleType: RuleType.forbiddenDependency,
+          directiveKind: DirectiveKind.export,
+          filePath: 'lib/domain/index.dart',
+          lineNumber: 1,
+          columnNumber: 1,
+          importUri: 'package:shop/data/repo.dart',
+          ruleName: 'domain-no-data',
+          description: 'Forbidden dependency',
+        ),
+      ];
+
+      final result = renderer.format(violations);
+
+      expect(
+        result,
+        'lib/domain/index.dart\n'
+        '  ✗ forbidden-dependency: "domain-no-data"\n'
+        "    • 1: export 'package:shop/data/repo.dart';\n"
+        '\n'
+        '✗ Verification failed: 1 errors in 1 files 🦅',
+      );
+    });
+
+    test('labels an export under no-imports as no-dependencies-allowed', () {
+      final violations = [
+        const Violation(
+          ruleType: RuleType.noImportsAllowed,
+          directiveKind: DirectiveKind.export,
+          filePath: 'lib/model/index.dart',
+          lineNumber: 2,
+          columnNumber: 1,
+          importUri: 'package:shop/data/repo.dart',
+          description: 'No dependencies allowed',
+        ),
+      ];
+
+      final result = renderer.format(violations);
+
+      expect(result, contains('✗ no-dependencies-allowed'));
+      expect(result, isNot(contains('no-imports-allowed')));
+      expect(result, contains("    • 2: export 'package:shop/data/repo.dart';"));
+    });
+
     test('renders all three rule type labels', () {
       final violations = [
         const Violation(

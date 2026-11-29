@@ -10,10 +10,26 @@ enum RuleType {
   exclusiveDependency,
 }
 
+/// The kind of directive that introduced a dependency.
+///
+/// An `export` re-exports a library exactly like importing it, so both kinds
+/// are checked by the same dependency rules. The names double as the keyword
+/// the violation renders: `import` or `export`.
+enum DirectiveKind {
+  /// A dependency declared by an `import` directive.
+  import,
+
+  /// A dependency declared by an `export` directive.
+  export,
+}
+
 /// Represents a single architecture violation detected during analysis.
 class Violation {
   /// Which rule type was violated.
   final RuleType ruleType;
+
+  /// The kind of directive that declared the offending dependency.
+  final DirectiveKind directiveKind;
 
   /// Path of the file containing the violation.
   final String filePath;
@@ -24,7 +40,7 @@ class Violation {
   /// Column number (1-based) where the violation occurred.
   final int columnNumber;
 
-  /// The import URI that triggered the violation, if applicable.
+  /// The import or export URI that triggered the violation, if applicable.
   final String? importUri;
 
   /// Optional human-readable name from the config rule.
@@ -39,6 +55,7 @@ class Violation {
     required this.filePath,
     required this.lineNumber,
     required this.columnNumber,
+    this.directiveKind = DirectiveKind.import,
     this.importUri,
     this.ruleName,
     required this.description,
