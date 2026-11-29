@@ -65,6 +65,19 @@ void main() {
       );
     });
 
+    test('returns null when the allow-list is empty', () {
+      final regexHelper = RegexHelper();
+      final checker = ExclusiveDependenciesRuleChecker(regexHelper);
+
+      final result = checker.check(
+        justWithPatterns: const [],
+        dependency: 'my_helper.dart',
+        filePath: 'lib/my_screen.dart',
+      );
+
+      expect(result, isNull);
+    });
+
     test('reports each exclusive pattern checked until a match', () {
       final messages = <String>[];
       final checker = ExclusiveDependenciesRuleChecker(

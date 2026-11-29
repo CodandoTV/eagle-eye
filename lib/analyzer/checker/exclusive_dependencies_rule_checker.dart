@@ -7,8 +7,8 @@ import 'package:eagle_eye/util/check_reporter.dart';
 /// patterns. A file that imports nothing is also valid, since there is no
 /// import to check. Returns a description string if a violation is found.
 ///
-/// The caller passes a non-empty [justWithPatterns]: an empty exclusive list
-/// constrains nothing and is skipped by the visitor.
+/// An empty [justWithPatterns] constrains nothing, so every import is allowed:
+/// the check returns `null` instead of reporting `should depend only on []`.
 class ExclusiveDependenciesRuleChecker {
   /// Helper used for regex-based pattern matching.
   RegexHelper regexHelper;
@@ -29,13 +29,17 @@ class ExclusiveDependenciesRuleChecker {
   /// same dependency.
   ///
   /// Returns `null` as soon as the import matches any allowed pattern, or a
-  /// violation description if it matches none of them.
+  /// violation description if it matches none of them. An empty
+  /// [justWithPatterns] allows every import.
   String? check({
     required List<String> justWithPatterns,
     required String dependency,
     String? packageUri,
     required String filePath,
   }) {
+    if (justWithPatterns.isEmpty) {
+      return null;
+    }
     final dependencies = packageUri == null
         ? <String>[dependency]
         : <String>[dependency, packageUri];
