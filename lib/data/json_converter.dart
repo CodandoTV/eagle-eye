@@ -1,11 +1,14 @@
 import 'dart:convert';
 
 import 'package:eagle_eye/data/config_item_mapper.dart';
+import 'package:eagle_eye/data/config_key_suggester.dart';
 import 'package:eagle_eye/data/config_keys.dart';
 import 'package:eagle_eye/model/eagle_eye_config.dart';
 import 'package:eagle_eye/model/eagle_eye_config_item.dart';
 import 'package:eagle_eye/model/exceptions/invalid_config_exception.dart';
 import 'package:eagle_eye/model/exceptions/invalid_json_key_exception.dart';
+import 'package:eagle_eye/model/exceptions/unknown_json_key_exception.dart';
+import 'package:eagle_eye/util/rule_label.dart';
 
 /// A utility class that converts JSON configuration data
 /// into [EagleEyeConfig] and [EagleEyeConfigItem] objects.
@@ -28,17 +31,54 @@ class JsonConverter {
 
   late ConfigItemMapper _mapper;
 
-  void _checkKeys(List<String> keys) {
-    final validKeys = [
-      ConfigKeys.filePatternEagleItemKey,
-      ConfigKeys.dependenciesAllowedEagleItemKey,
-      ConfigKeys.exclusiveDependenciesEagleItemKey,
-      ConfigKeys.forbiddenDependenciesEagleItemKey,
-      ConfigKeys.nameEagleItemKey,
-    ];
-    for (var key in keys.toList()) {
-      if (validKeys.contains(key) == false) {
-        throw InvalidJsonKeyException();
+  void _checkKeys(
+    Map<String, dynamic> json, {
+    required String ruleLabel,
+  }) {
+    for (final key in json.keys) {
+      final replacement = ConfigKeys.deprecatedItemKeys[key];
+      if (replacement != null) {
+        throw InvalidJsonKeyException(
+          ruleLabel: ruleLabel,
+          deprecatedKey: key,
+          replacement: replacement,
+          deprecatedKeys: ConfigKeys.deprecatedItemKeys,
+        );
+      }
+      if (!ConfigKeys.validItemKeys.contains(key)) {
+        // A near miss of a valid key keeps the "Did you mean" suggestion;
+        // a near miss of a version 1 key points at its replacement.
+        final validSuggestion = ConfigKeySuggester.suggest(
+          unknownKey: key,
+          candidates: ConfigKeys.validItemKeys,
+        );
+        if (validSuggestion != null) {
+          throw UnknownJsonKeyException(
+            ruleLabel: ruleLabel,
+            unknownKey: key,
+            validKeys: ConfigKeys.validItemKeys,
+            suggestion: validSuggestion,
+          );
+        }
+        final deprecatedSuggestion = ConfigKeySuggester.suggest(
+          unknownKey: key,
+          candidates: ConfigKeys.deprecatedItemKeys.keys.toList(),
+        );
+        if (deprecatedSuggestion != null) {
+          throw InvalidJsonKeyException(
+            ruleLabel: ruleLabel,
+            deprecatedKey: deprecatedSuggestion,
+            replacement:
+                ConfigKeys.deprecatedItemKeys[deprecatedSuggestion],
+            unknownKey: key,
+            deprecatedKeys: ConfigKeys.deprecatedItemKeys,
+          );
+        }
+        throw UnknownJsonKeyException(
+          ruleLabel: ruleLabel,
+          unknownKey: key,
+          validKeys: ConfigKeys.validItemKeys,
+        );
       }
     }
   }
@@ -73,7 +113,11 @@ class JsonConverter {
         );
       }
 
-      _checkKeys(jsonDataItem.keys.toList());
+      final rawName = jsonDataItem[ConfigKeys.nameEagleItemKey];
+      _checkKeys(
+        jsonDataItem,
+        ruleLabel: formatRuleLabel(index, rawName is String ? rawName : null),
+      );
 
       try {
         EagleEyeConfigItem configItem = _mapper.map(jsonDataItem);

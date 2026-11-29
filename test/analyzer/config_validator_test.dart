@@ -139,6 +139,26 @@ void main() {
       );
     });
 
+    test('labels a whitespace-only rule name as unnamed', () {
+      final config = EagleEyeConfig(
+        items: [EagleEyeConfigItem(filePattern: '  ', name: '   ')],
+      );
+
+      expect(
+        () => validator.validate(config: config, filePaths: []),
+        throwsA(
+          isA<InvalidConfigException>().having(
+            (e) => e.message,
+            'message',
+            allOf(
+              contains('Rule #1 has an empty "filePattern"'),
+              isNot(contains('("   ")')),
+            ),
+          ),
+        ),
+      );
+    });
+
     test('rejects an invalid filePattern regex', () {
       final config = EagleEyeConfig(
         items: [EagleEyeConfigItem(filePattern: '*[abc')],
