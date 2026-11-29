@@ -13,6 +13,9 @@ import 'package:eagle_eye/util/rule_label.dart';
 ///    must define at most one constraint.
 /// 2. Conflict detection: a file in `lib/` must not match more than one rule.
 ///
+/// An empty `forbiddenDependencies` or `exclusiveDependencies` list is not a
+/// constraint: it is ignored by the analysis and reported through [onCheck].
+///
 /// Any problem is reported through an [InvalidConfigException], which causes
 /// the CLI to exit before inspecting imports.
 class EagleEyeConfigValidator {
@@ -38,6 +41,8 @@ class EagleEyeConfigValidator {
     if (structureProblems.isNotEmpty) {
       throw InvalidConfigException(structureProblems.join('\n'));
     }
+
+    _reportIgnoredEmptyLists(config);
 
     final files = filePaths.toList();
     onCheck?.call(
@@ -116,13 +121,13 @@ class EagleEyeConfigValidator {
     EagleEyeConfigItem item,
   ) {
     final constraints = <String>[];
-    if (item.dependenciesAllowed == false) {
+    if (item.forbidsAllImports) {
       constraints.add('dependenciesAllowed: false');
     }
-    if (item.forbiddenDependencies?.isNotEmpty ?? false) {
+    if (item.hasForbiddenDependencies) {
       constraints.add('forbiddenDependencies');
     }
-    if (item.exclusiveDependencies?.isNotEmpty ?? false) {
+    if (item.hasExclusiveDependencies) {
       constraints.add('exclusiveDependencies');
     }
 
@@ -131,6 +136,39 @@ class EagleEyeConfigValidator {
         '$label defines more than one constraint: '
         '${constraints.join(', ')}. Use only one of dependenciesAllowed: '
         'false, forbiddenDependencies, or exclusiveDependencies.',
+      );
+    }
+  }
+
+  /// Reports every empty dependency list that the analysis will ignore.
+  ///
+  /// The report goes through [onCheck], so it is only visible with
+  /// `--verbose`. An empty list is not an error: it constrains nothing, just
+  /// like an omitted key.
+  void _reportIgnoredEmptyLists(EagleEyeConfig config) {
+    if (onCheck == null) {
+      return;
+    }
+    for (var index = 0; index < config.items.length; index++) {
+      final item = config.items[index];
+      final label = formatRuleLabel(index, item.name);
+      _reportIfEmpty(
+        label,
+        'forbiddenDependencies',
+        item.forbiddenDependencies,
+      );
+      _reportIfEmpty(
+        label,
+        'exclusiveDependencies',
+        item.exclusiveDependencies,
+      );
+    }
+  }
+
+  void _reportIfEmpty(String label, String key, List<String>? patterns) {
+    if (patterns?.isEmpty ?? false) {
+      onCheck?.call(
+        '$label has an empty "$key" list; it constrains nothing.',
       );
     }
   }

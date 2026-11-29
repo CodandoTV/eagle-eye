@@ -274,6 +274,50 @@ void main() {
       },
     );
 
+    test('accepts an empty exclusive list as no constraint', () {
+      final config = EagleEyeConfig(
+        items: [
+          EagleEyeConfigItem(
+            filePattern: '*_screen.dart',
+            exclusiveDependencies: [],
+          ),
+        ],
+      );
+
+      expect(
+        () => validator.validate(config: config, filePaths: []),
+        returnsNormally,
+      );
+    });
+
+    test('reports each ignored empty dependency list through onCheck', () {
+      final messages = <String>[];
+      final validating = EagleEyeConfigValidator(
+        regexHelper: RegexHelper(),
+        onCheck: messages.add,
+      );
+      final config = EagleEyeConfig(
+        items: [
+          EagleEyeConfigItem(
+            filePattern: '*_screen.dart',
+            name: 'screens',
+            forbiddenDependencies: [],
+            exclusiveDependencies: [],
+          ),
+        ],
+      );
+
+      validating.validate(config: config, filePaths: []);
+
+      expect(messages, [
+        'Rule #1 ("screens") has an empty "forbiddenDependencies" list; '
+            'it constrains nothing.',
+        'Rule #1 ("screens") has an empty "exclusiveDependencies" list; '
+            'it constrains nothing.',
+        'Validating 1 rule(s) against 0 file(s)',
+      ]);
+    });
+
     test('reports the validation step through onCheck', () {
       final messages = <String>[];
       final validating = EagleEyeConfigValidator(
