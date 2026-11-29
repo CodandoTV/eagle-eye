@@ -101,7 +101,7 @@ class EagleEyeVisitor extends RecursiveAstVisitor<void> {
       );
       String? errorDescription = checker.check(
         noDepsWithPatterns: configItem.forbiddenDependencies!,
-        importDirective: importDirective,
+        dependency: importDirective,
         filePath: filePath,
       );
 
@@ -126,7 +126,7 @@ class EagleEyeVisitor extends RecursiveAstVisitor<void> {
       );
       String? errorDescription = checker.check(
         justWithPatterns: configItem.exclusiveDependencies!,
-        importDirective: importDirective,
+        dependency: importDirective,
         filePath: filePath,
       );
 
