@@ -141,6 +141,42 @@ void main() {
       );
     });
 
+    test('applies an exclusive rule to relative imports', () {
+      final messages = <String>[];
+      final violations = analyze(
+        source: "import '../data/repo.dart';\n"
+            "import '../domain/user_entity.dart';\n",
+        configItem: EagleEyeConfigItem(
+          filePattern: 'lib/model/*',
+          exclusiveDependencies: ['package:my_app/data/*'],
+          name: 'models-only-data',
+        ),
+        messages: messages,
+        filePath: 'lib/model/user.dart',
+      );
+
+      expect(violations, hasLength(1));
+      expect(violations.single.ruleType, RuleType.exclusiveDependency);
+      expect(violations.single.importUri, '../domain/user_entity.dart');
+      expect(
+        violations.single.description,
+        'lib/model/user.dart should depend only on [package:my_app/data/*]',
+      );
+      expect(
+        messages,
+        contains(
+          '    allowed pattern "package:my_app/data/*": match -> allowed',
+        ),
+      );
+      expect(
+        messages,
+        contains(
+          '  internal import "../data/repo.dart" -> "lib/data/repo.dart" '
+          '(line 1)',
+        ),
+      );
+    });
+
     test('reports a relative import like its package spelling', () {
       final messages = <String>[];
       final violations = analyze(
