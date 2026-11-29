@@ -439,10 +439,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#3-configure-analysis_optionsyaml" class="md-nav__link">
+  <a href="#3-optional-configure-analysis_optionsyaml" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        3. Configure <code>analysis_options.yaml</code>
+        3. (Optional) Configure <code>analysis_options.yaml</code>
       </span>
     </span>
   </a>
@@ -753,10 +753,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#3-configure-analysis_optionsyaml" class="md-nav__link">
+  <a href="#3-optional-configure-analysis_optionsyaml" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
-        3. Configure <code>analysis_options.yaml</code>
+        3. (Optional) Configure <code>analysis_options.yaml</code>
       </span>
     </span>
   </a>
@@ -996,12 +996,13 @@
 <li><code>filePattern</code> matches against the full file path relative to <code>lib/</code>. Use <code>*</code> as a wildcard.</li>
 <li>Paths are normalized to forward slashes before matching, so a pattern written with <code>/</code> also matches files on Windows. <strong>Patterns must use <code>/</code> too</strong>: EagleEye rejects a <code>filePattern</code> containing a backslash, because such a pattern would silently match no files.</li>
 <li>Each file must match <strong>at most one</strong> rule. EagleEye validates the configuration before analyzing imports and exits with code 1 when a file matches more than one rule.</li>
-<li>Only <strong>internal imports</strong> (those containing your app name) are checked. External package imports are ignored.</li>
+<li>Only <strong>internal imports</strong> are checked: <code>package:&lt;app&gt;/...</code> imports and relative imports that resolve into <code>lib/</code>. Imports from other packages and <code>dart:</code> URIs are ignored.</li>
+<li>Dependency patterns are matched against the canonical <code>lib/...</code> path and its <code>package:&lt;app&gt;/...</code> form, so <code>data/*</code>, <code>lib/data/*</code> and <code>package:shop/data/*</code> all match the same import, whether it is written as a relative or a package import.</li>
 <li>Each rule object must have <strong>at most one</strong> of: <code>dependenciesAllowed</code>, <code>forbiddenDependencies</code>, or <code>exclusiveDependencies</code>. EagleEye also rejects empty or invalid <code>filePattern</code> values and invalid dependency patterns.</li>
 </ul>
 <hr />
-<h2 id="3-configure-analysis_optionsyaml">3. Configure <code>analysis_options.yaml</code><a class="headerlink" href="#3-configure-analysis_optionsyaml" title="Permanent link">&para;</a></h2>
-<p>Eagle Eye requires package-style imports (not relative imports). Ensure this lint rule is set to <code>error</code>.</p>
+<h2 id="3-optional-configure-analysis_optionsyaml">3. (Optional) Configure <code>analysis_options.yaml</code><a class="headerlink" href="#3-optional-configure-analysis_optionsyaml" title="Permanent link">&para;</a></h2>
+<p>EagleEye resolves relative imports before applying rules, so package-style imports are a style choice, not a requirement. Setting this lint rule to <code>error</code> is still recommended.</p>
 <p><strong>If the file does not exist</strong>, create it:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">analyzer</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">errors</span><span class="p">:</span>
@@ -1013,11 +1014,11 @@
 <span class="w">        </span><span class="nt">avoid_relative_lib_imports</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">error</span>
 <span class="w">        </span><span class="c1"># ... other existing error rules</span>
 </code></pre></div>
-<p>This enforces imports like:</p>
-<div class="highlight"><pre><span></span><code><span class="c1">// GOOD - package import</span>
+<p>This prefers imports like:</p>
+<div class="highlight"><pre><span></span><code><span class="c1">// RECOMMENDED - package import</span>
 <span class="k">import</span><span class="w"> </span><span class="s1">'package:my_app/utils/helper.dart'</span><span class="p">;</span>
 
-<span class="c1">// BAD - relative import</span>
+<span class="c1">// ALSO CHECKED - relative import</span>
 <span class="k">import</span><span class="w"> </span><span class="s1">'../utils/helper.dart'</span><span class="p">;</span>
 </code></pre></div>
 <hr />
@@ -1082,7 +1083,7 @@ paths are resolved from the current directory; absolute paths are accepted.</p>
 </tr>
 <tr>
 <td><code>analysis_options.yaml</code></td>
-<td>Create or modify</td>
+<td>Optional</td>
 <td>Enable <code>avoid_relative_lib_imports: error</code></td>
 </tr>
 <tr>
