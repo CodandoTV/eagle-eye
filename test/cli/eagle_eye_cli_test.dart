@@ -280,4 +280,57 @@ void main() {
     );
     expect(result.stderr as String, isNot(contains('Unhandled exception')));
   });
+
+  test(
+    'reports disallowed instantiations outside instantiationAllowedFiles',
+    () async {
+      writePubspec();
+      writeFixtureFile(
+        'eagle_eye_config.json',
+        '[\n'
+        '  {\n'
+        '    "filePattern": "*_viewmodel.dart",\n'
+        '    "forbiddenDependencies": ["*_screen.dart"],\n'
+        '    "name": "viewmodel-no-screen"\n'
+        '  },\n'
+        '  {\n'
+        '    "instantiationAllowedFiles": ["*dependency_injection.dart"],\n'
+        '    "allowedInstantiations": ["Duration"],\n'
+        '    "name": "di-only"\n'
+        '  }\n'
+        ']\n',
+      );
+      writeFixtureFile(
+        'lib/di/dependency_injection.dart',
+        'class ApiClient {}\n'
+        'ApiClient buildApi() => ApiClient();\n',
+      );
+      writeFixtureFile(
+        'lib/ui/home_viewmodel.dart',
+        "import 'package:fixture_app/di/dependency_injection.dart';\n"
+        'class HomeViewModel {\n'
+        '  void init() {\n'
+        '    final api = ApiClient();\n'
+        '    const timeout = Duration(seconds: 1);\n'
+        '    final delay = Duration(seconds: 2);\n'
+        '  }\n'
+        '}\n',
+      );
+
+      final result = await runCli();
+
+      expect(result.exitCode, 1);
+      final stdout = result.stdout as String;
+      expect(stdout, contains('lib/ui/home_viewmodel.dart'));
+      expect(stdout, contains('disallowed-instantiation: "di-only"'));
+      expect(stdout, contains('4:17: ApiClient()'));
+      expect(stdout, isNot(contains('dependency_injection.dart')));
+      expect(stdout, isNot(contains('Duration')));
+      expect(
+        stdout,
+        contains('✗ Verification failed: 1 errors in 1 files'),
+      );
+      expect(result.stderr as String, isNot(contains('Unhandled exception')));
+    },
+  );
 }

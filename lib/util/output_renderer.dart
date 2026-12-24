@@ -32,9 +32,11 @@ class OutputRenderer {
           buffer.write(': "${v.ruleName}"');
         }
         buffer.writeln();
-        final dependencyLine = '    \u2022 ${v.lineNumber}: '
-            "${v.directiveKind.name} '${v.importUri}';";
-        buffer.writeln(dependencyLine);
+        final detailLine = v.expression != null
+            ? '    \u2022 ${v.lineNumber}:${v.columnNumber}: ${v.expression}'
+            : '    \u2022 ${v.lineNumber}: '
+                  "${v.directiveKind.name} '${v.importUri}';";
+        buffer.writeln(detailLine);
       }
       buffer.writeln();
     }

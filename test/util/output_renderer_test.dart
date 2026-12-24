@@ -215,5 +215,31 @@ void main() {
       expect(result, contains('forbidden-dependency'));
       expect(result, contains('exclusive-dependency'));
     });
+
+    test('formats disallowedInstantiation violation with line, col, expr', () {
+      final violations = [
+        const Violation(
+          ruleType: RuleType.disallowedInstantiation,
+          filePath: 'lib/ui/home_viewmodel.dart',
+          lineNumber: 12,
+          columnNumber: 15,
+          expression: 'ApiClient()',
+          ruleName: 'di-only',
+          description: 'lib/ui/home_viewmodel.dart should not instantiate '
+              'ApiClient',
+        ),
+      ];
+
+      final result = renderer.format(violations);
+
+      expect(
+        result,
+        'lib/ui/home_viewmodel.dart\n'
+        '  ✗ disallowed-instantiation: "di-only"\n'
+        '    • 12:15: ApiClient()\n'
+        '\n'
+        '✗ Verification failed: 1 errors in 1 files 🦅',
+      );
+    });
   });
 }
