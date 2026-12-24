@@ -33,7 +33,7 @@ inside the consumer or inside this repo.
 
 ```bash
 REPO=$(git rev-parse --show-toplevel)
-SKILL="$REPO/.opencode/skills/consumer-app-test"
+SKILL="$REPO/.agents/skills/consumer-app-test"
 ART=$(mktemp -d)
 python3 "$SKILL/scripts/consumer_check.py" prepare \
   --target <consumer-project> --art "$ART"
