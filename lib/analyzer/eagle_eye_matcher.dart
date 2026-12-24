@@ -36,17 +36,20 @@ class EagleEyeMatcher {
   /// or `null` if no configuration item matches.
   EagleEyeConfigItem? find(String filePath) {
     for (var configurationItem in config.items) {
+      final filePattern = configurationItem.filePattern;
+      if (filePattern == null) {
+        continue;
+      }
       bool configItemFounded = regexHelper.matchesPattern(
         filePath,
-        configurationItem.filePattern,
+        filePattern,
       );
       onCheck?.call(
-        '  filePattern "${configurationItem.filePattern}" vs "$filePath": '
+        '  filePattern "$filePattern" vs "$filePath": '
         '${configItemFounded ? 'match' : 'no match'}',
       );
       if (configItemFounded) {
-        final ruleLabel =
-            configurationItem.name ?? configurationItem.filePattern;
+        final ruleLabel = configurationItem.name ?? filePattern;
         onCheck?.call('  rule "$ruleLabel" selected');
         return configurationItem;
       }

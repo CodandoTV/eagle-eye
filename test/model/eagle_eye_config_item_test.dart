@@ -80,5 +80,49 @@ void main() {
         expect(item.hasExclusiveDependencies, isTrue);
       });
     });
+
+    group('hasInstantiationAllowedFiles', () {
+      test('is false when instantiationAllowedFiles is omitted', () {
+        final item = EagleEyeConfigItem();
+
+        expect(item.hasInstantiationAllowedFiles, isFalse);
+      });
+
+      test('is false when instantiationAllowedFiles is empty', () {
+        final item = EagleEyeConfigItem(instantiationAllowedFiles: []);
+
+        expect(item.hasInstantiationAllowedFiles, isFalse);
+      });
+
+      test('is true when instantiationAllowedFiles lists a pattern', () {
+        final item = EagleEyeConfigItem(
+          instantiationAllowedFiles: ['*dependency_injection.dart'],
+        );
+
+        expect(item.hasInstantiationAllowedFiles, isTrue);
+      });
+    });
+
+    group('hasAllowedInstantiations', () {
+      test('is false when allowedInstantiations is omitted', () {
+        final item = EagleEyeConfigItem();
+
+        expect(item.hasAllowedInstantiations, isFalse);
+      });
+
+      test('is false when allowedInstantiations is empty', () {
+        final item = EagleEyeConfigItem(allowedInstantiations: []);
+
+        expect(item.hasAllowedInstantiations, isFalse);
+      });
+
+      test('is true when allowedInstantiations lists a pattern', () {
+        final item = EagleEyeConfigItem(
+          allowedInstantiations: ['Duration', '*Exception'],
+        );
+
+        expect(item.hasAllowedInstantiations, isTrue);
+      });
+    });
   });
 }

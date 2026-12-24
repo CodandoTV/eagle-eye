@@ -8,6 +8,9 @@ enum RuleType {
 
   /// The file imported a dependency outside the exclusive allowlist.
   exclusiveDependency,
+
+  /// The file instantiated a class outside allowed composition-root files.
+  disallowedInstantiation,
 }
 
 /// The kind of directive that introduced a dependency.
@@ -43,6 +46,9 @@ class Violation {
   /// The import or export URI that triggered the violation, if applicable.
   final String? importUri;
 
+  /// The instantiation expression that triggered the violation, if applicable.
+  final String? expression;
+
   /// Optional human-readable name from the config rule.
   final String? ruleName;
 
@@ -57,6 +63,7 @@ class Violation {
     required this.columnNumber,
     this.directiveKind = DirectiveKind.import,
     this.importUri,
+    this.expression,
     this.ruleName,
     required this.description,
   });

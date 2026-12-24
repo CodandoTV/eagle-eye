@@ -70,5 +70,24 @@ void main() {
 
       expect(actual.name, 'screens-only-widgets');
     });
+
+    test(
+      'instantiationAllowedFiles - maps global rule without filePattern',
+      () {
+        final actual = mapper.map({
+          'instantiationAllowedFiles': ['*dependency_injection.dart'],
+          'allowedInstantiations': ['Duration', '*Exception'],
+          'name': 'di-only',
+        });
+
+        expect(
+          actual.instantiationAllowedFiles,
+          ['*dependency_injection.dart'],
+        );
+        expect(actual.allowedInstantiations, ['Duration', '*Exception']);
+        expect(actual.filePattern, isNull);
+        expect(actual.name, 'di-only');
+      },
+    );
   });
 }

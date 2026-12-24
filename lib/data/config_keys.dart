@@ -10,6 +10,13 @@ class ConfigKeys {
   /// JSON key for the list of allowed dependency patterns.
   static const exclusiveDependenciesEagleItemKey = 'exclusiveDependencies';
 
+  /// JSON key for file patterns allowed to instantiate classes.
+  static const instantiationAllowedFilesEagleItemKey =
+      'instantiationAllowedFiles';
+
+  /// JSON key for type/constructor patterns always allowed to be instantiated.
+  static const allowedInstantiationsEagleItemKey = 'allowedInstantiations';
+
   /// JSON key for the file-matching pattern.
   static const filePatternEagleItemKey = 'filePattern';
 
@@ -22,6 +29,8 @@ class ConfigKeys {
     dependenciesAllowedEagleItemKey,
     exclusiveDependenciesEagleItemKey,
     forbiddenDependenciesEagleItemKey,
+    instantiationAllowedFilesEagleItemKey,
+    allowedInstantiationsEagleItemKey,
     nameEagleItemKey,
   ];
 

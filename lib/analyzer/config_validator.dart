@@ -63,7 +63,10 @@ class EagleEyeConfigValidator {
       final item = config.items[index];
       final label = formatRuleLabel(index, item.name);
 
-      _validateFilePattern(problems, label, item.filePattern);
+      final filePattern = item.filePattern;
+      if (filePattern != null) {
+        _validateFilePattern(problems, label, filePattern);
+      }
       _validateDependencies(
         problems,
         label,
@@ -183,7 +186,9 @@ class EagleEyeConfigValidator {
       final matchedIndexes = <int>[];
       for (var index = 0; index < config.items.length; index++) {
         final item = config.items[index];
-        if (regexHelper.matchesPattern(filePath, item.filePattern)) {
+        final filePattern = item.filePattern;
+        if (filePattern != null &&
+            regexHelper.matchesPattern(filePath, filePattern)) {
           matchedIndexes.add(index);
         }
       }

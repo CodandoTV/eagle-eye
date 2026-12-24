@@ -22,13 +22,26 @@ class ConfigItemMapper {
       json,
       ConfigKeys.exclusiveDependenciesEagleItemKey,
     );
-    final filePattern = _readFilePattern(json);
+    final instantiationAllowedFiles = _readStringList(
+      json,
+      ConfigKeys.instantiationAllowedFilesEagleItemKey,
+    );
+    final allowedInstantiations = _readStringList(
+      json,
+      ConfigKeys.allowedInstantiationsEagleItemKey,
+    );
+    final filePattern = _readFilePattern(
+      json,
+      optional: instantiationAllowedFiles != null,
+    );
     final name = _readName(json);
 
     return EagleEyeConfigItem(
       dependenciesAllowed: dependenciesAllowed,
       forbiddenDependencies: forbiddenDependencies,
       exclusiveDependencies: exclusiveDependencies,
+      instantiationAllowedFiles: instantiationAllowedFiles,
+      allowedInstantiations: allowedInstantiations,
       filePattern: filePattern,
       name: name,
     );
@@ -56,9 +69,15 @@ class ConfigItemMapper {
     return List<String>.from(value);
   }
 
-  String _readFilePattern(Map<String, dynamic> json) {
+  String? _readFilePattern(
+    Map<String, dynamic> json, {
+    required bool optional,
+  }) {
     final key = ConfigKeys.filePatternEagleItemKey;
     final value = json[key];
+    if (value == null && optional) {
+      return null;
+    }
     if (value is! String || value.trim().isEmpty) {
       throw InvalidConfigException(
         'The "$key" value is required and must be a non-empty string.',

@@ -58,6 +58,8 @@ class OutputRenderer {
         return 'forbidden-dependency';
       case RuleType.exclusiveDependency:
         return 'exclusive-dependency';
+      case RuleType.disallowedInstantiation:
+        return 'disallowed-instantiation';
     }
   }
 }
