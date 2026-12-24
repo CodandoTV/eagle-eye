@@ -69,9 +69,11 @@ class ServiceLocator {
     );
   }
 
-  /// Creates a visitor that analyzes the directives found in [unit].
+  /// Creates a visitor that analyzes the directives and instantiations in
+  /// [unit].
   EagleEyeVisitor createVisitor({
-    required EagleEyeConfigItem configItem,
+    EagleEyeConfigItem? configItem,
+    List<EagleEyeConfigItem> instantiationRules = const [],
     required String filePath,
     required String applicationName,
     required CompilationUnit unit,
@@ -80,6 +82,7 @@ class ServiceLocator {
   }) {
     return EagleEyeVisitor(
       configItem: configItem,
+      instantiationRules: instantiationRules,
       filePath: filePath,
       errorCallback: errorCallback,
       regexHelper: _regexHelper,

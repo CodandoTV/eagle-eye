@@ -2,6 +2,7 @@ import 'package:analyzer/dart/ast/ast.dart';
 import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:eagle_eye/analyzer/checker/exclusive_dependencies_rule_checker.dart';
 import 'package:eagle_eye/analyzer/checker/forbidden_dependencies_rule_checker.dart';
+import 'package:eagle_eye/analyzer/checker/instantiation_rule_checker.dart';
 import 'package:eagle_eye/analyzer/import_uri_resolver.dart';
 import 'package:eagle_eye/analyzer/regex_helper.dart';
 import 'package:eagle_eye/model/eagle_eye_config_item.dart';
@@ -33,8 +34,11 @@ import 'package:eagle_eye/util/check_reporter.dart';
 ///
 /// Violations are reported via the [errorCallback].
 class EagleEyeVisitor extends RecursiveAstVisitor<void> {
-  /// The configuration item that defines the dependency rules to enforce.
-  final EagleEyeConfigItem configItem;
+  /// The configuration item that defines directive rules to enforce, if any.
+  final EagleEyeConfigItem? configItem;
+
+  /// Instantiation rules that apply to [filePath].
+  final List<EagleEyeConfigItem> instantiationRules;
 
   /// The path of the file currently being analyzed.
   final String filePath;
@@ -58,7 +62,8 @@ class EagleEyeVisitor extends RecursiveAstVisitor<void> {
   /// Creates a new [EagleEyeVisitor] with the given configuration,
   /// file path, callback, helpers, and optional [onCheck] reporter.
   EagleEyeVisitor({
-    required this.configItem,
+    this.configItem,
+    this.instantiationRules = const [],
     required this.filePath,
     required this.errorCallback,
     required this.regexHelper,
@@ -71,16 +76,128 @@ class EagleEyeVisitor extends RecursiveAstVisitor<void> {
     applicationName: applicationName,
   );
 
+  late final InstantiationRuleChecker _instantiationChecker =
+      InstantiationRuleChecker(regexHelper, onCheck: onCheck);
+
+  late final List<EagleEyeConfigItem> _activeInstantiationRules =
+      instantiationRules.where((rule) {
+        final allowedFiles = rule.instantiationAllowedFiles;
+        if (allowedFiles == null || allowedFiles.isEmpty) {
+          return false;
+        }
+        return !_instantiationChecker.isFileAllowed(
+          filePath: filePath,
+          allowedFilePatterns: allowedFiles,
+        );
+      }).toList();
+
   @override
   void visitImportDirective(ImportDirective node) {
     super.visitImportDirective(node);
-    _checkDirective(node, DirectiveKind.import);
+    if (configItem != null) {
+      _checkDirective(node, DirectiveKind.import);
+    }
   }
 
   @override
   void visitExportDirective(ExportDirective node) {
     super.visitExportDirective(node);
-    _checkDirective(node, DirectiveKind.export);
+    if (configItem != null) {
+      _checkDirective(node, DirectiveKind.export);
+    }
+  }
+
+  @override
+  void visitInstanceCreationExpression(InstanceCreationExpression node) {
+    super.visitInstanceCreationExpression(node);
+    if (_activeInstantiationRules.isEmpty || node.isConst) {
+      return;
+    }
+
+    final typeName = node.constructorName.type.name.lexeme;
+    final constructorName = node.constructorName.name?.name;
+    final target = constructorName == null
+        ? typeName
+        : '$typeName.$constructorName';
+
+    _checkInstantiation(
+      offset: node.offset,
+      typeName: typeName,
+      constructorTarget: target,
+    );
+  }
+
+  @override
+  void visitMethodInvocation(MethodInvocation node) {
+    super.visitMethodInvocation(node);
+    if (_activeInstantiationRules.isEmpty) {
+      return;
+    }
+
+    final targetNode = node.target;
+    final String typeName;
+    final String constructorTarget;
+
+    if (targetNode == null) {
+      final methodName = node.methodName.name;
+      if (!_isPascalCase(methodName)) {
+        return;
+      }
+      typeName = methodName;
+      constructorTarget = methodName;
+    } else if (targetNode is SimpleIdentifier) {
+      final targetName = targetNode.name;
+      if (!_isPascalCase(targetName)) {
+        return;
+      }
+      typeName = targetName;
+      constructorTarget = '$targetName.${node.methodName.name}';
+    } else {
+      return;
+    }
+
+    _checkInstantiation(
+      offset: node.offset,
+      typeName: typeName,
+      constructorTarget: constructorTarget,
+    );
+  }
+
+  bool _isPascalCase(String identifier) {
+    if (identifier.isEmpty) {
+      return false;
+    }
+    final firstCodeUnit = identifier.codeUnitAt(0);
+    return firstCodeUnit >= 65 && firstCodeUnit <= 90;
+  }
+
+  void _checkInstantiation({
+    required int offset,
+    required String typeName,
+    required String constructorTarget,
+  }) {
+    final location = unit.lineInfo.getLocation(offset);
+    for (final rule in _activeInstantiationRules) {
+      final errorDescription = _instantiationChecker.check(
+        filePath: filePath,
+        typeName: typeName,
+        constructorTarget: constructorTarget,
+        allowedInstantiations: rule.allowedInstantiations,
+      );
+      if (errorDescription != null) {
+        errorCallback(
+          Violation(
+            ruleType: RuleType.disallowedInstantiation,
+            filePath: filePath,
+            lineNumber: location.lineNumber,
+            columnNumber: location.columnNumber,
+            expression: '$constructorTarget()',
+            ruleName: rule.name,
+            description: errorDescription,
+          ),
+        );
+      }
+    }
   }
 
   /// Checks the default URI of [node] and every URI declared by one of its
@@ -173,7 +290,12 @@ class EagleEyeVisitor extends RecursiveAstVisitor<void> {
     required int lineNumber,
     required int columnNumber,
   }) {
-    if (configItem.forbidsAllImports) {
+    final directiveConfig = configItem;
+    if (directiveConfig == null) {
+      return;
+    }
+
+    if (directiveConfig.forbidsAllImports) {
       onCheck?.call('    dependenciesAllowed is false -> violation');
       errorCallback(
         Violation(
@@ -183,21 +305,21 @@ class EagleEyeVisitor extends RecursiveAstVisitor<void> {
           lineNumber: lineNumber,
           columnNumber: columnNumber,
           importUri: rawUri,
-          ruleName: configItem.name,
+          ruleName: directiveConfig.name,
           description: '$filePath should not contains any ${kind.name}.',
         ),
       );
       return;
     }
 
-    if (configItem.hasForbiddenDependencies) {
+    if (directiveConfig.hasForbiddenDependencies) {
       onCheck?.call('    rule type: forbiddenDependencies');
       final checker = ForbiddenDependenciesRuleChecker(
         regexHelper,
         onCheck: onCheck,
       );
       final errorDescription = checker.check(
-        noDepsWithPatterns: configItem.forbiddenDependencies!,
+        noDepsWithPatterns: directiveConfig.forbiddenDependencies!,
         dependency: resolved.canonicalPath,
         packageUri: resolved.packageUri,
         filePath: filePath,
@@ -212,7 +334,7 @@ class EagleEyeVisitor extends RecursiveAstVisitor<void> {
             lineNumber: lineNumber,
             columnNumber: columnNumber,
             importUri: rawUri,
-            ruleName: configItem.name,
+            ruleName: directiveConfig.name,
             description: errorDescription,
           ),
         );
@@ -220,14 +342,14 @@ class EagleEyeVisitor extends RecursiveAstVisitor<void> {
       return;
     }
 
-    if (configItem.hasExclusiveDependencies) {
+    if (directiveConfig.hasExclusiveDependencies) {
       onCheck?.call('    rule type: exclusiveDependencies');
       final checker = ExclusiveDependenciesRuleChecker(
         regexHelper,
         onCheck: onCheck,
       );
       final errorDescription = checker.check(
-        justWithPatterns: configItem.exclusiveDependencies!,
+        justWithPatterns: directiveConfig.exclusiveDependencies!,
         dependency: resolved.canonicalPath,
         packageUri: resolved.packageUri,
         filePath: filePath,
@@ -242,7 +364,7 @@ class EagleEyeVisitor extends RecursiveAstVisitor<void> {
             lineNumber: lineNumber,
             columnNumber: columnNumber,
             importUri: rawUri,
-            ruleName: configItem.name,
+            ruleName: directiveConfig.name,
             description: errorDescription,
           ),
         );

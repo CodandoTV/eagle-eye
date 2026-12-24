@@ -125,9 +125,11 @@ class EagleEyeLauncher {
 
         final unit = source.unit;
         EagleEyeConfigItem? eagleEyeItem = matcher.find(path);
-        if (eagleEyeItem != null) {
+        final instantiationRules = matcher.findInstantiationRules(path);
+        if (eagleEyeItem != null || instantiationRules.isNotEmpty) {
           final visitor = _locator.createVisitor(
             configItem: eagleEyeItem,
+            instantiationRules: instantiationRules,
             filePath: path,
             applicationName: applicationName,
             unit: unit,

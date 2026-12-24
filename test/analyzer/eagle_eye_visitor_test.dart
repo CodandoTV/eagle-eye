@@ -9,7 +9,8 @@ void main() {
   group('EagleEyeVisitor', () {
     List<Violation> analyze({
       required String source,
-      required EagleEyeConfigItem configItem,
+      EagleEyeConfigItem? configItem,
+      List<EagleEyeConfigItem> instantiationRules = const [],
       required List<String> messages,
       String filePath = 'lib/model/user.dart',
     }) {
@@ -18,6 +19,7 @@ void main() {
 
       final visitor = EagleEyeVisitor(
         configItem: configItem,
+        instantiationRules: instantiationRules,
         filePath: filePath,
         applicationName: 'my_app',
         errorCallback: violations.add,
@@ -658,6 +660,64 @@ void main() {
 
       expect(violations, hasLength(1));
       expect(violations.single.importUri, 'package:my_app/data/repo.dart');
+    });
+
+    group('instantiationAllowedFiles', () {
+      final diRule = EagleEyeConfigItem(
+        instantiationAllowedFiles: ['*dependency_injection.dart'],
+        allowedInstantiations: ['Duration', '*Exception'],
+        name: 'di-only',
+      );
+
+      test('flags PascalCase constructor calls outside allowed files', () {
+        final messages = <String>[];
+        final violations = analyze(
+          source: '''
+class HomeViewModel {
+  void load() {
+    final a = ApiClient();
+    final b = ApiClient.create();
+    final c = new LegacyClient();
+    final d = const Duration(seconds: 1);
+    final e = Duration(seconds: 2);
+    final f = MyException('boom');
+    final g = computeValue();
+    a.fetch();
+  }
+}
+''',
+          instantiationRules: [diRule],
+          messages: messages,
+          filePath: 'lib/ui/home_viewmodel.dart',
+        );
+
+        expect(violations, hasLength(3));
+        expect(
+          violations.map((v) => v.expression).toList(),
+          ['ApiClient()', 'ApiClient.create()', 'LegacyClient()'],
+        );
+        expect(violations.first.ruleType, RuleType.disallowedInstantiation);
+        expect(violations.first.ruleName, 'di-only');
+        expect(violations.first.lineNumber, 3);
+        expect(violations.first.columnNumber, 15);
+      });
+
+      test('allows all instantiations in composition-root files', () {
+        final messages = <String>[];
+        final violations = analyze(
+          source: '''
+void setupDi() {
+  final a = ApiClient();
+  final b = new LegacyClient();
+}
+''',
+          instantiationRules: [diRule],
+          messages: messages,
+          filePath: 'lib/di/dependency_injection.dart',
+        );
+
+        expect(violations, isEmpty);
+      });
     });
   });
 }
