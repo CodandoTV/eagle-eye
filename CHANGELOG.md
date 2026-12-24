@@ -1,3 +1,7 @@
+## Unreleased
+
+- Add `instantiationAllowedFiles` (with optional `allowedInstantiations` and optional `filePattern`) to enforce constructor injection by forbidding non-`const` PascalCase constructor calls outside composition-root files. Instantiation rules can coexist with directive rules on the same files, and violations render as `disallowed-instantiation`.
+
 ## 2.2.0
 
 - Check `export` directives and every conditional URI. Re-exporting a library is a dependency, so a forbidden or non-exclusive `export` is now reported with the `export` keyword (a `dependenciesAllowed: false` export renders as `no-dependencies-allowed`). Each URI of an `import`/`export ... if (condition)` directive is evaluated too, not only the default one, so a dependency hidden behind a configuration can no longer pass. This may surface previously hidden violations in existing projects, which is intended. `part`/`part of` remain out of scope for dependency rules.

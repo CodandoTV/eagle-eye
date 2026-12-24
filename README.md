@@ -61,6 +61,11 @@ than a requirement.
     "filePattern": "*viewmodel.dart",
     "forbiddenDependencies": ["*_screen.dart"],
     "name": "viewmodels-no-screens"
+  },
+  {
+    "instantiationAllowedFiles": ["*dependency_injection.dart"],
+    "allowedInstantiations": ["Duration", "*Exception"],
+    "name": "di-only-in-composition-root"
   }
 ]
 ```

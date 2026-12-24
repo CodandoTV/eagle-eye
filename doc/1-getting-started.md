@@ -31,10 +31,12 @@ Create this file at the **project root** (same directory as `pubspec.yaml`). It 
 
 | Key | Type | Effect |
 |---|---|---|
-| `filePattern` | string | Wildcard pattern matching file paths. `*` becomes `.*` regex. |
+| `filePattern` | string | Wildcard pattern matching file paths. `*` becomes `.*` regex. Optional when `instantiationAllowedFiles` is set. |
 | `dependenciesAllowed` | boolean | If `false`, matched files must have **zero** internal imports or exports. |
 | `forbiddenDependencies` | string[] | Matched files **must not** import or export anything matching these patterns. |
 | `exclusiveDependencies` | string[] | Matched files can **only** import or export things matching **any** of these patterns (or declare no dependency at all). |
+| `instantiationAllowedFiles` | string[] | File patterns where non-`const` class instantiation is allowed (e.g. `*dependency_injection.dart`). All other matching files (or all files when `filePattern` is omitted) must receive dependencies via constructor. |
+| `allowedInstantiations` | string[] | Optional type or constructor patterns (e.g. `Duration`, `DateTime.now`, `*Exception`) always allowed to be instantiated. |
 | `name` | string | Optional human-readable name (shown in violation output). |
 
 ### Architecture-specific templates
@@ -128,7 +130,8 @@ If the architecture is unclear or doesn't match a specific pattern, use this con
 - **`part` and `part of` are out of scope.** They are not dependency directives and are not checked by any rule.
 - Dependency patterns are matched against the canonical `lib/...` path and its `package:<app>/...` form, so `data/*`, `lib/data/*` and `package:shop/data/*` all match the same dependency, whether it is written as a relative or a package URI.
 - An empty dependency list (`forbiddenDependencies: []` or `exclusiveDependencies: []`) constrains nothing: it behaves exactly like omitting the key. Remove the key, or use `dependenciesAllowed: false` to forbid every import and export. Run with `--verbose` to see each ignored empty list.
-- Each rule object must have **at most one** non-empty constraint of: `dependenciesAllowed: false`, `forbiddenDependencies`, or `exclusiveDependencies`. EagleEye also rejects empty or invalid `filePattern` values and invalid dependency patterns.
+- Each rule object must have **at most one** non-empty directive constraint of: `dependenciesAllowed: false`, `forbiddenDependencies`, or `exclusiveDependencies`. EagleEye also rejects empty or invalid `filePattern` values (unless `instantiationAllowedFiles` is set) and invalid dependency or instantiation patterns.
+- `instantiationAllowedFiles` rules can coexist with directive rules on the same files. Because EagleEye uses syntactic AST parsing, non-`const` PascalCase constructor/named-constructor calls (`Foo()`, `Foo.bar()`, `new Foo()`) are flagged outside allowed files; use `allowedInstantiations` to permit value types, built-ins, or static PascalCase factories like `DateTime.now`.
 
 ---
 
