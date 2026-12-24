@@ -99,5 +99,33 @@ void main() {
 
       expect(matcher.find(canonicalPath), equals(item));
     });
+
+    test('findInstantiationRules returns global and matching rules', () {
+      final directiveRule = EagleEyeConfigItem(
+        filePattern: '*_viewmodel.dart',
+        forbiddenDependencies: ['*_screen.dart'],
+      );
+      final globalInstantiationRule = EagleEyeConfigItem(
+        instantiationAllowedFiles: ['*dependency_injection.dart'],
+        name: 'di-only',
+      );
+      final scopedOtherRule = EagleEyeConfigItem(
+        filePattern: '*_service.dart',
+        instantiationAllowedFiles: ['*dependency_injection.dart'],
+      );
+      final config = EagleEyeConfig(
+        items: [directiveRule, globalInstantiationRule, scopedOtherRule],
+      );
+      final matcher = EagleEyeMatcher(
+        config: config,
+        regexHelper: regexHelper,
+      );
+
+      expect(matcher.find('lib/home_viewmodel.dart'), equals(directiveRule));
+      expect(
+        matcher.findInstantiationRules('lib/home_viewmodel.dart'),
+        equals([globalInstantiationRule]),
+      );
+    });
   });
 }

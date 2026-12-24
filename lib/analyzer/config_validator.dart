@@ -64,7 +64,11 @@ class EagleEyeConfigValidator {
       final label = formatRuleLabel(index, item.name);
 
       final filePattern = item.filePattern;
-      if (filePattern != null) {
+      if (filePattern == null) {
+        if (!item.hasInstantiationAllowedFiles) {
+          problems.add('$label has an empty "filePattern".');
+        }
+      } else {
         _validateFilePattern(problems, label, filePattern);
       }
       _validateDependencies(
@@ -78,6 +82,18 @@ class EagleEyeConfigValidator {
         label,
         'exclusiveDependencies',
         item.exclusiveDependencies,
+      );
+      _validatePathPatterns(
+        problems,
+        label,
+        'instantiationAllowedFiles',
+        item.instantiationAllowedFiles,
+      );
+      _validateDependencies(
+        problems,
+        label,
+        'allowedInstantiations',
+        item.allowedInstantiations,
       );
       _validateConstraints(problems, label, item);
     }
@@ -99,6 +115,29 @@ class EagleEyeConfigValidator {
       );
     } else if (!_isValidPattern(pattern)) {
       problems.add('$label has an invalid "filePattern": "$pattern".');
+    }
+  }
+
+  void _validatePathPatterns(
+    List<String> problems,
+    String label,
+    String key,
+    List<String>? patterns,
+  ) {
+    if (patterns == null) {
+      return;
+    }
+    for (final pattern in patterns) {
+      if (pattern.trim().isEmpty) {
+        problems.add('$label has an empty "$key" pattern.');
+      } else if (pattern.contains(r'\')) {
+        problems.add(
+          '$label has a "$key" pattern that uses a backslash: "$pattern". '
+          'Use "/" as the path separator.',
+        );
+      } else if (!_isValidPattern(pattern)) {
+        problems.add('$label has an invalid $key pattern: "$pattern".');
+      }
     }
   }
 
@@ -141,6 +180,13 @@ class EagleEyeConfigValidator {
         'false, forbiddenDependencies, or exclusiveDependencies.',
       );
     }
+
+    if (item.hasAllowedInstantiations && !item.hasInstantiationAllowedFiles) {
+      problems.add(
+        '$label defines "allowedInstantiations" without '
+        '"instantiationAllowedFiles".',
+      );
+    }
   }
 
   /// Reports every empty dependency list that the analysis will ignore.
@@ -165,6 +211,16 @@ class EagleEyeConfigValidator {
         'exclusiveDependencies',
         item.exclusiveDependencies,
       );
+      _reportIfEmpty(
+        label,
+        'instantiationAllowedFiles',
+        item.instantiationAllowedFiles,
+      );
+      _reportIfEmpty(
+        label,
+        'allowedInstantiations',
+        item.allowedInstantiations,
+      );
     }
   }
 
@@ -187,7 +243,13 @@ class EagleEyeConfigValidator {
       for (var index = 0; index < config.items.length; index++) {
         final item = config.items[index];
         final filePattern = item.filePattern;
-        if (filePattern != null &&
+        final isPureInstantiationRule =
+            item.hasInstantiationAllowedFiles &&
+            !item.forbidsAllImports &&
+            !item.hasForbiddenDependencies &&
+            !item.hasExclusiveDependencies;
+        if (!isPureInstantiationRule &&
+            filePattern != null &&
             regexHelper.matchesPattern(filePath, filePattern)) {
           matchedIndexes.add(index);
         }

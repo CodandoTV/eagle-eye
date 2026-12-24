@@ -332,5 +332,66 @@ void main() {
 
       expect(messages, ['Validating 1 rule(s) against 1 file(s)']);
     });
+
+    test(
+      'accepts global instantiationAllowedFiles alongside directive rule',
+      () {
+        final config = EagleEyeConfig(
+          items: [
+            EagleEyeConfigItem(
+              filePattern: '*_viewmodel.dart',
+              forbiddenDependencies: ['*_screen.dart'],
+            ),
+            EagleEyeConfigItem(
+              instantiationAllowedFiles: ['*dependency_injection.dart'],
+              allowedInstantiations: ['Duration'],
+              name: 'di-only',
+            ),
+          ],
+        );
+
+        expect(
+          () => validator.validate(
+            config: config,
+            filePaths: ['lib/ui/home_viewmodel.dart'],
+          ),
+          returnsNormally,
+        );
+      },
+    );
+
+    test('rejects backslash in instantiationAllowedFiles', () {
+      final config = EagleEyeConfig(
+        items: [
+          EagleEyeConfigItem(
+            instantiationAllowedFiles: [r'lib\di.dart'],
+          ),
+        ],
+      );
+
+      expect(
+        () => validator.validate(config: config, filePaths: []),
+        throwsInvalidConfig('instantiationAllowedFiles'),
+      );
+    });
+
+    test(
+      'rejects allowedInstantiations without instantiationAllowedFiles',
+      () {
+        final config = EagleEyeConfig(
+          items: [
+            EagleEyeConfigItem(
+              filePattern: '*_viewmodel.dart',
+              allowedInstantiations: ['Duration'],
+            ),
+          ],
+        );
+
+        expect(
+          () => validator.validate(config: config, filePaths: []),
+          throwsInvalidConfig('allowedInstantiations'),
+        );
+      },
+    );
   });
 }

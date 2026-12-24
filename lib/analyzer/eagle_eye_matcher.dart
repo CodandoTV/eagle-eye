@@ -27,17 +27,24 @@ class EagleEyeMatcher {
     this.onCheck,
   });
 
-  /// Finds the first [EagleEyeConfigItem] whose [filePattern]
+  /// Finds the first directive [EagleEyeConfigItem] whose [filePattern]
   /// matches the given [filePath].
   ///
-  /// - [filePath]: The path of the file to check.
+  /// Pure instantiation rules (rules that configure `instantiationAllowedFiles`
+  /// without any directive constraint) are skipped here and returned by
+  /// [findInstantiationRules].
   ///
   /// Returns the matching [EagleEyeConfigItem] if found,
   /// or `null` if no configuration item matches.
   EagleEyeConfigItem? find(String filePath) {
     for (var configurationItem in config.items) {
       final filePattern = configurationItem.filePattern;
-      if (filePattern == null) {
+      final isPureInstantiationRule =
+          configurationItem.hasInstantiationAllowedFiles &&
+          !configurationItem.forbidsAllImports &&
+          !configurationItem.hasForbiddenDependencies &&
+          !configurationItem.hasExclusiveDependencies;
+      if (filePattern == null || isPureInstantiationRule) {
         continue;
       }
       bool configItemFounded = regexHelper.matchesPattern(
@@ -55,5 +62,27 @@ class EagleEyeMatcher {
       }
     }
     return null;
+  }
+
+  /// Finds every instantiation [EagleEyeConfigItem] that applies to
+  /// [filePath].
+  ///
+  /// A rule applies when `hasInstantiationAllowedFiles` is true and either its
+  /// `filePattern` is `null` (global rule) or matches [filePath].
+  List<EagleEyeConfigItem> findInstantiationRules(String filePath) {
+    final matches = <EagleEyeConfigItem>[];
+    for (var item in config.items) {
+      if (!item.hasInstantiationAllowedFiles) {
+        continue;
+      }
+      final filePattern = item.filePattern;
+      if (filePattern == null ||
+          regexHelper.matchesPattern(filePath, filePattern)) {
+        final ruleLabel = item.name ?? filePattern ?? 'global-instantiation';
+        onCheck?.call('  instantiation rule "$ruleLabel" selected');
+        matches.add(item);
+      }
+    }
+    return matches;
   }
 }
