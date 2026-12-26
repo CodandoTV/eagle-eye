@@ -8,11 +8,11 @@ consumer, then validates the captured runs against an independent oracle.
 Typical use (from the eagle-eye repo root):
 
     ART=$(mktemp -d)
-    python3 .opencode/skills/consumer-app-test/scripts/consumer_check.py \
+    python3 .agents/skills/consumer-app-test/scripts/consumer_check.py \
         prepare --target ../todoapp_flutter --art "$ART"
-    python3 .opencode/skills/consumer-app-test/scripts/consumer_check.py \
+    python3 .agents/skills/consumer-app-test/scripts/consumer_check.py \
         run --art "$ART"
-    python3 .opencode/skills/consumer-app-test/scripts/consumer_check.py \
+    python3 .agents/skills/consumer-app-test/scripts/consumer_check.py \
         verify --art "$ART"
 
 The consumer project is only ever read; every generated config, scratch project

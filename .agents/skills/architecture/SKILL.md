@@ -45,7 +45,7 @@ commentary:
 5. Report under three headings: **Violations** (critical, breaks a rule),
    **Warnings** (smells), **Recommendations**.
 
-`.opencode/module-graph.md` records the expected graph; trust the `lib/` tree
+`.agents/skills/architecture/references/module-graph.md` records the expected graph; trust the `lib/` tree
 over it if they disagree.
 
 ## Code Conventions

@@ -40,7 +40,8 @@ pass. Run `dart analyze && dart test` after any change before calling it done.
 Public entry point is `lib/eagle_eye_launcher.dart`
 (`EagleEyeLauncher().launchEagleEye()`); `bin/main.dart` only calls it.
 
-Layer rules (enforced by convention, checked in `.opencode/module-graph.md`):
+Layer rules (enforced by convention, detailed in
+`.agents/skills/architecture/references/module-graph.md`):
 
 - `lib/model/` — zero internal deps
 - `lib/util/` — zero internal deps
@@ -66,15 +67,10 @@ at most one rule. Config is a JSON array of items with keys:
 
 ## AI context
 
-- `AGENTS.md` is the single source of truth; opencode loads it via
-  `opencode.json`.
-- Skills live in `.opencode/skills/` and are auto-loaded by opencode's native
-  skill scan. `.dsh/skills` is a symlink to that directory so DeepSeek Harness
-  discovers the same files from `<repo>/.dsh/skills`. Before a task, check for a
-  matching skill (e.g. `testing`, `review-pr`, `trigger-release`,
-  `architecture`) and load it. On a Windows checkout without symlink support
-  the link lands as a plain file — recreate it, or add `.opencode/skills` to
-  `customSkillDirs` in your DSH profile.
-- Warning: `.opencode/instructions/dart.md` references class/file paths that no
-  longer exist (e.g. `lib/analyzer/analyzer.dart`, `checker/checker.dart`).
-  Trust the actual `lib/` tree over it.
+- `AGENTS.md` is the single source of truth for repository context and
+  conventions.
+- Reusable task skills live in `.agents/skills/` (each with a `SKILL.md`).
+  Before starting a task, check for a matching skill (e.g. `architecture`,
+  `testing`, `run-build`, `review-pr`, `documentation-review`,
+  `consumer-app-test`, `minimum-requirements`, `trigger-release`) and follow
+  its instructions.
